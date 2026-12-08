@@ -598,6 +598,17 @@ function updateLoveUI() {
   sitBtn.classList.toggle('active', amSeated);
 }
 
+function clearPoseRig(rig, { rose = true, hug = true, sit = true, hand = false } = {}) {
+  if (!rig) return;
+  if (rose) {
+    rig.roseTimer = 0; rig.roseKneelBlend = 0; rig.roseRole = 'none';
+    if (rig.rose) rig.rose.visible = false;
+  }
+  if (hug) { rig.hugTimer = 0; rig.hugBlend = 0; }
+  if (sit) { rig.sitting = false; rig.sitBlend = 0; rig.sitPartnerPresent = false; }
+  if (hand) { rig.handHoldBlend = 0; }
+}
+
 function applySeatedState(seatedIds = []) {
   const activeSet = new Set(seatedIds);
   const all = [];
@@ -718,20 +729,30 @@ async function start(name, g, saved = null) {
   socket.on('rtc:signal', ({ from, signal }) => handleRtcSignal(from, signal));
   socket.on('move', (m) => {
     const o = others[m.id];
-    if (o) { o.tx = m.x; o.tz = m.z; o.try = m.ry; o.lastActive = performance.now(); }
+    if (o) {
+      if (o.av.rig && (o.av.rig.roseTimer > 0 || o.av.rig.roseKneelBlend > 0 || o.av.rig.hugTimer > 0) && Math.hypot(m.x - o.av.position.x, m.z - o.av.position.z) > 0.04) {
+        clearPoseRig(o.av.rig, { rose: true, hug: true, sit: false });
+      }
+      o.tx = m.x; o.tz = m.z; o.try = m.ry; o.lastActive = performance.now();
+    }
   });
   socket.on('frames', applyFrames);
 
-  // Romantic multiplayer events
+  // Romantic multiplayer events (mutually exclusive: hand-hold, rose, hug, sit)
   socket.on('hand', ({ pair, name: byName }) => {
     const active = !!(pair && pair.includes(myId));
+    if (active) {
+      clearPoseRig(mine && mine.rig, { rose: true, hug: true, sit: true });
+      const p0 = Object.values(others)[0];
+      if (p0) clearPoseRig(p0.av.rig, { rose: true, hug: true, sit: true });
+    }
     if (active !== holdingHands) {
       holdingHands = active;
       updateLoveUI();
       if (active) {
         chime([440, 554.37, 659.25]);
         showLoveToast(`💕 Holding hands with ${Object.values(others)[0]?.name || 'your partner'}`);
-        spawnParticles(me.x, 1.4, me.z, 'heart', 8);
+        spawnParticles(me.x, myY + 1.4, me.z, 'heart', 8);
       } else {
         showLoveToast(`${byName || 'You'} let go of hands`);
       }
@@ -740,39 +761,35 @@ async function start(name, g, saved = null) {
   socket.on('rose', ({ from, name: senderName }) => {
     chime([523.25, 659.25, 783.99, 1046.5]);
     const partner = Object.values(others)[0];
-    // Cancel any active hug first
-    if (mine.rig) { mine.rig.hugTimer = 0; mine.rig.hugBlend = 0; }
-    if (partner && partner.av.rig) { partner.av.rig.hugTimer = 0; partner.av.rig.hugBlend = 0; }
+    holdingHands = false;
+    clearPoseRig(mine && mine.rig, { rose: true, hug: true, sit: from === myId, hand: true });
+    if (partner) clearPoseRig(partner.av.rig, { rose: true, hug: true, sit: from !== myId, hand: true });
+    updateLoveUI();
     if (from === myId) {
-      if (partner) {
-        me.ry = Math.atan2(partner.av.position.x - me.x, partner.av.position.z - me.z);
-        if (partner.av.rig) { partner.av.rig.roseRole = 'none'; partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; }
-      }
+      if (partner) me.ry = Math.atan2(partner.av.position.x - me.x, partner.av.position.z - me.z);
       if (mine.rig) { mine.rig.roseRole = 'giver'; mine.rig.roseTimer = 7.5; }
-      spawnParticles(me.x, 1.15, me.z, 'petal', 16);
+      spawnParticles(me.x, myY + 1.15, me.z, 'petal', 16);
       showLoveToast(partner ? `🌹 You knelt & gave ${partner.name} a rose` : '🌹 Kneeling with a crimson rose');
     } else {
       const o = others[from];
       if (o && o.av.rig) { o.av.rig.roseRole = 'giver'; o.av.rig.roseTimer = 7.5; }
-      if (mine.rig) { mine.rig.roseRole = 'none'; mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; }
       if (o) me.ry = Math.atan2(o.av.position.x - me.x, o.av.position.z - me.z);
-      spawnParticles(me.x, 1.35, me.z, 'petal', 18);
+      spawnParticles(me.x, myY + 1.35, me.z, 'petal', 18);
       showLoveToast(`🌹 ${senderName} knelt & gave you a rose!`);
     }
   });
   socket.on('hug', ({ from, name: senderName }) => {
     chime([392, 493.88, 587.33, 783.99]);
     const partner = Object.values(others)[0];
-    // Immediately clear any kneeling/rose pose so rose disappears cleanly into hug
+    holdingHands = false;
+    clearPoseRig(mine && mine.rig, { rose: true, hug: false, sit: true, hand: true });
+    if (partner) clearPoseRig(partner.av.rig, { rose: true, hug: false, sit: true, hand: true });
+    updateLoveUI();
     if (mine.rig) {
-      mine.rig.roseTimer = 0; mine.rig.roseRole = 'none'; mine.rig.roseKneelBlend = 0;
-      if (mine.rig.rose) mine.rig.rose.visible = false;
       mine.rig.hugTimer = 5.5;
       if (partner && partner.av.rig) mine.rig.hugPartnerH = partner.av.rig.targetH;
     }
     if (partner && partner.av.rig) {
-      partner.av.rig.roseTimer = 0; partner.av.rig.roseRole = 'none'; partner.av.rig.roseKneelBlend = 0;
-      if (partner.av.rig.rose) partner.av.rig.rose.visible = false;
       partner.av.rig.hugTimer = 5.5;
       if (mine.rig) partner.av.rig.hugPartnerH = mine.rig.targetH;
     }
@@ -786,9 +803,9 @@ async function start(name, g, saved = null) {
         me.x = gx; me.z = gz;
         me.ry = Math.atan2(nx, nz);
       }
-      spawnParticles(mx, 1.45, mz, 'heart', 14);
+      spawnParticles(mx, myY + 1.45, mz, 'heart', 14);
     } else {
-      spawnParticles(me.x, 1.45, me.z, 'heart', 10);
+      spawnParticles(me.x, myY + 1.45, me.z, 'heart', 10);
     }
     showLoveToast(from === myId ? `🤗 Hugging ${partner?.name || 'partner'}` : `🤗 ${senderName} hugged you!`);
   });
@@ -809,13 +826,11 @@ async function start(name, g, saved = null) {
   });
   socket.on('cancelPose', ({ from }) => {
     if (mine && mine.rig) {
-      mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
-      if (from === myId) { mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none'; mine.rig.sitting = false; mine.rig.sitBlend = 0; }
+      clearPoseRig(mine.rig, { rose: from === myId, hug: true, sit: from === myId });
     }
-    const partner = Object.values(others)[0];
-    if (partner && partner.av.rig) {
-      partner.av.rig.hugTimer = 0; partner.av.rig.hugBlend = 0;
-      if (from !== myId) { partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; partner.av.rig.roseRole = 'none'; partner.av.rig.sitting = false; partner.av.rig.sitBlend = 0; }
+    const o = from && from !== myId ? others[from] : Object.values(others)[0];
+    if (o && o.av.rig) {
+      clearPoseRig(o.av.rig, { rose: from !== myId, hug: true, sit: from !== myId });
     }
     updateLoveUI();
   });
@@ -948,7 +963,7 @@ addEventListener('pointercancel', releaseLook);
 // ---------- Main Render Loop ----------
 const clock = new THREE.Clock();
 let sendT = 0, saveT = 0, lastSent = { x: 0, z: 0, ry: 0 }, lastRoom = -1, heartSpawnT = 0, videoTick = 0, loopRunning = false;
-let myY = 0;
+let myY = 0, myFollowSpd = 0;
 const smoothCamPos = new THREE.Vector3(0, 2.5, 8.5);
 const smoothLookPos = new THREE.Vector3(0, 1.38, 4);
 let camInit = false;
@@ -967,13 +982,10 @@ function loop() {
     // Moving immediately exits hug, kneeling-rose, or sofa sit cleanly!
     if (mine.rig && (mine.rig.hugTimer > 0 || mine.rig.hugBlend > 0 || mine.rig.roseTimer > 0 || mine.rig.roseKneelBlend > 0 || mine.rig.sitting)) {
       const wasSeated = !!mine.rig.sitting;
-      mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
-      mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none';
-      if (mine.rig.rose) mine.rig.rose.visible = false;
-      mine.rig.sitting = false; mine.rig.sitBlend = 0;
+      clearPoseRig(mine.rig, { rose: true, hug: true, sit: true });
       if (wasSeated) { me.x = THEATRE_SOFA.exitSpot.x; me.z = THEATRE_SOFA.exitSpot.z; }
       const p0 = Object.values(others)[0];
-      if (p0 && p0.av.rig) { p0.av.rig.hugTimer = 0; p0.av.rig.hugBlend = 0; }
+      if (p0 && p0.av.rig) clearPoseRig(p0.av.rig, { rose: false, hug: true, sit: false });
       updateLoveUI();
       socket.emit('cancelPose');
     }
@@ -988,25 +1000,31 @@ function loop() {
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     me.ry += diff * Math.min(1, dt * 14);
     speed = moveSpd;
+    myFollowSpd = moveSpd;
   } else if (holdingHands && !(mine.rig && mine.rig.hugTimer > 0.1) && !(mine.rig && mine.rig.roseTimer > 0.1) && !(mine.rig && mine.rig.sitting)) {
-    // Smoothly stay close side-by-side (0.48m apart on true right axis) with partner when holding hands
+    // Smoothly walk side-by-side (0.64m natural shoulder spacing) with partner when holding hands
     const partner = Object.values(others)[0];
     if (partner) {
       const rightX = -Math.cos(partner.try), rightZ = Math.sin(partner.try);
       const sideSign = ((me.x - partner.tx) * rightX + (me.z - partner.tz) * rightZ) >= 0 ? 1 : -1;
-      const gx = partner.tx + rightX * sideSign * 0.48;
-      const gz = partner.tz + rightZ * sideSign * 0.48;
+      const gx = partner.tx + rightX * sideSign * 0.64;
+      const gz = partner.tz + rightZ * sideSign * 0.64;
       const distToGoal = Math.hypot(gx - me.x, gz - me.z);
-      if (distToGoal > 0.04 && distToGoal < 5.0) {
-        const [nx, nz] = clampWalk(me.x, me.z, me.x + (gx - me.x) * Math.min(1, dt * 9), me.z + (gz - me.z) * Math.min(1, dt * 9));
-        speed = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, 0.001);
+      let rawSpd = 0;
+      if (distToGoal > 0.035 && distToGoal < 5.0) {
+        const [nx, nz] = clampWalk(me.x, me.z, me.x + (gx - me.x) * Math.min(1, dt * 7.5), me.z + (gz - me.z) * Math.min(1, dt * 7.5));
+        rawSpd = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, 0.001);
         me.x = nx; me.z = nz;
       }
+      myFollowSpd += (rawSpd - myFollowSpd) * Math.min(1, dt * 10);
+      speed = myFollowSpd > 0.35 ? Math.min(myFollowSpd, 4.6) : 0;
       if (performance.now() - partner.lastActive < 350 || distToGoal < 1.2) {
         let diff = partner.try - me.ry;
-        me.ry += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 10);
+        me.ry += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 9);
       }
     }
+  } else {
+    myFollowSpd = 0;
   }
 
   const targetMyY = (mine.rig && mine.rig.sitting) ? THEATRE_SOFA.boySeat.y : getFloorY(me.x, me.z);
@@ -1020,21 +1038,22 @@ function loop() {
     if (partner && mine.rig.hugTimer > 0) {
       mine.rig.hugTargetPos = partner.av.position.clone();
     }
-    if (holdingHands && partner) {
+    if (holdingHands && partner && !(mine.rig.roseTimer > 0.05 || mine.rig.hugTimer > 0.05 || mine.rig.sitting)) {
       const dx = partner.av.position.x - me.x, dz = partner.av.position.z - me.z;
       const rightX = -Math.cos(me.ry), rightZ = Math.sin(me.ry);
       mine.rig.handSide = (dx * rightX + dz * rightZ) >= 0 ? 1 : -1;
       mine.rig.handHoldBlend = Math.min(1, mine.rig.handHoldBlend + dt * 5);
       const fx = Math.sin(me.ry), fz = Math.cos(me.ry);
+      const handY = Math.min(myY, partner.av.position.y) + 0.80;
       mine.rig.handTargetWorld = new THREE.Vector3(
         (me.x + partner.av.position.x) / 2 + fx * 0.08,
-        0.90,
+        handY,
         (me.z + partner.av.position.z) / 2 + fz * 0.08
       );
       heartSpawnT += dt;
       if (heartSpawnT > 1.2) {
         heartSpawnT = 0;
-        spawnParticles((me.x + partner.av.position.x) / 2, 1.22, (me.z + partner.av.position.z) / 2, 'heart', 2);
+        spawnParticles((me.x + partner.av.position.x) / 2, handY + 0.38, (me.z + partner.av.position.z) / 2, 'heart', 2);
       }
     } else {
       mine.rig.handHoldBlend = Math.max(0, mine.rig.handHoldBlend - dt * 5);
@@ -1065,26 +1084,27 @@ function loop() {
     let d = o.try - o.av.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     o.av.rotation.y += d * Math.min(1, dt * 11);
-    const osp = Math.hypot(o.av.position.x - px, o.av.position.z - pz) / Math.max(dt, 0.001);
+    const ospRaw = Math.hypot(o.av.position.x - px, o.av.position.z - pz) / Math.max(dt, 0.001);
+    o.smoothSpd = (o.smoothSpd || 0) + (ospRaw - (o.smoothSpd || 0)) * Math.min(1, dt * 10);
     if (o.av.rig) {
       if (o.av.rig.hugTimer > 0) o.av.rig.hugTargetPos = mine.position.clone();
-      if (holdingHands) {
+      if (holdingHands && !(o.av.rig.roseTimer > 0.05 || o.av.rig.hugTimer > 0.05 || o.av.rig.sitting)) {
         const dx = me.x - o.av.position.x, dz = me.z - o.av.position.z;
         const rightX = -Math.cos(o.av.rotation.y), rightZ = Math.sin(o.av.rotation.y);
         o.av.rig.handSide = (dx * rightX + dz * rightZ) >= 0 ? 1 : -1;
         o.av.rig.handHoldBlend = Math.min(1, o.av.rig.handHoldBlend + dt * 5);
         if (mine.rig) o.av.rig.handSwingPhase = mine.rig.handSwingPhase;
-        const fx = Math.sin(o.av.rotation.y), fz = Math.cos(o.av.rotation.y);
+        const fx = Math.sin(me.ry), fz = Math.cos(me.ry);
         o.av.rig.handTargetWorld = new THREE.Vector3(
-          (me.x + o.av.position.x) / 2 + fx * 0.06,
-          0.88,
-          (me.z + o.av.position.z) / 2 + fz * 0.06
+          (me.x + o.av.position.x) / 2 + fx * 0.08,
+          Math.min(myY, o.av.position.y) + 0.80,
+          (me.z + o.av.position.z) / 2 + fz * 0.08
         );
       } else {
         o.av.rig.handHoldBlend = Math.max(0, o.av.rig.handHoldBlend - dt * 5);
       }
     }
-    anim(o.av, osp > 0.45 ? Math.min(osp, 4.8) : 0, dt);
+    anim(o.av, o.smoothSpd > 0.35 ? Math.min(o.smoothSpd, 4.8) : 0, dt);
     playerCoords.push({ x: o.av.position.x, z: o.av.position.z });
   }
 

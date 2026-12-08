@@ -338,12 +338,35 @@ socket.on('left', (id) => {
   if (povId === id) { setViewMode(null); say('Visitor left the museum'); }
   else renderVisitors();
 });
-socket.on('move', (m) => { const o = others[m.id]; if (o) { o.tx = m.x; o.tz = m.z; o.try = m.ry; } });
+socket.on('move', (m) => {
+  const o = others[m.id];
+  if (o) {
+    if (o.av.rig && (o.av.rig.roseTimer > 0 || o.av.rig.roseKneelBlend > 0 || o.av.rig.hugTimer > 0) && Math.hypot(m.x - o.av.position.x, m.z - o.av.position.z) > 0.04) {
+      o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; o.av.rig.roseRole = 'none';
+      if (o.av.rig.rose) o.av.rig.rose.visible = false;
+      o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
+    }
+    o.tx = m.x; o.tz = m.z; o.try = m.ry;
+  }
+});
 socket.on('frames', (f) => { frames = f; applyFrames(f); paint(); });
-socket.on('hand', ({ pair }) => { handPair = pair || null; });
+socket.on('hand', ({ pair }) => {
+  handPair = pair || null;
+  if (handPair) {
+    Object.values(others).forEach((o) => {
+      if (o.av.rig) {
+        o.av.rig.roseTimer = 0; o.av.rig.roseRole = 'none'; o.av.rig.roseKneelBlend = 0;
+        if (o.av.rig.rose) o.av.rig.rose.visible = false;
+        o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
+      }
+    });
+  }
+});
 socket.on('rose', ({ from }) => {
+  handPair = null;
   Object.entries(others).forEach(([id, o]) => {
     if (o.av.rig) {
+      o.av.rig.handHoldBlend = 0;
       o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
       o.av.rig.roseRole = id === from ? 'giver' : 'none';
       o.av.rig.roseTimer = id === from ? 7.5 : 0;
@@ -352,8 +375,10 @@ socket.on('rose', ({ from }) => {
   });
 });
 socket.on('hug', () => {
+  handPair = null;
   Object.values(others).forEach((o) => {
     if (o.av.rig) {
+      o.av.rig.handHoldBlend = 0;
       o.av.rig.roseTimer = 0; o.av.rig.roseRole = 'none'; o.av.rig.roseKneelBlend = 0;
       if (o.av.rig.rose) o.av.rig.rose.visible = false;
       o.av.rig.hugTimer = 5.5;
@@ -365,7 +390,11 @@ socket.on('cancelPose', ({ from }) => {
   Object.entries(others).forEach(([id, o]) => {
     if (o.av.rig) {
       o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
-      if (id === from) { o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; o.av.rig.roseRole = 'none'; o.av.rig.sitting = false; o.av.rig.sitBlend = 0; }
+      if (id === from) {
+        o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; o.av.rig.roseRole = 'none';
+        if (o.av.rig.rose) o.av.rig.rose.visible = false;
+        o.av.rig.sitting = false; o.av.rig.sitBlend = 0;
+      }
     }
   });
 });
@@ -393,7 +422,7 @@ const clock = new THREE.Clock();
     if (o.av.rig && otherEntry) {
       const otherAv = otherEntry[1].av;
       if (o.av.rig.hugTimer > 0) o.av.rig.hugTargetPos = otherAv.position.clone();
-      if (handPair && handPair.includes(id) && handPair.includes(otherEntry[0])) {
+      if (handPair && handPair.includes(id) && handPair.includes(otherEntry[0]) && !(o.av.rig.roseTimer > 0.05 || o.av.rig.hugTimer > 0.05 || o.av.rig.sitting)) {
         const dx = otherAv.position.x - o.av.position.x, dz = otherAv.position.z - o.av.position.z;
         const rightX = -Math.cos(o.av.rotation.y), rightZ = Math.sin(o.av.rotation.y);
         o.av.rig.handSide = (dx * rightX + dz * rightZ) >= 0 ? 1 : -1;
@@ -401,7 +430,7 @@ const clock = new THREE.Clock();
         const fx = Math.sin(o.av.rotation.y), fz = Math.cos(o.av.rotation.y);
         o.av.rig.handTargetWorld = new THREE.Vector3(
           (o.av.position.x + otherAv.position.x) / 2 + fx * 0.08,
-          0.90,
+          Math.min(o.av.position.y, otherAv.position.y) + 0.80,
           (o.av.position.z + otherAv.position.z) / 2 + fz * 0.08
         );
       } else {

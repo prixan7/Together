@@ -156,14 +156,24 @@ io.on('connection', (socket) => {
     const me = players[socket.id]; if (!me) return;
     const other = Object.values(players).find((x) => x.id !== socket.id);
     handPair = d && d.active && other ? [socket.id, other.id] : null;
+    if (handPair) {
+      let sitChanged = false;
+      if (seated.delete(socket.id)) sitChanged = true;
+      if (other && seated.delete(other.id)) sitChanged = true;
+      if (sitChanged) io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
+    }
     io.emit('hand', { pair: handPair, by: socket.id, name: me.name });
   });
   socket.on('rose', () => {
     const me = players[socket.id]; if (!me) return;
+    if (handPair) { handPair = null; io.emit('hand', { pair: null, by: socket.id, name: me.name }); }
+    if (seated.delete(socket.id)) io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
     io.emit('rose', { from: socket.id, name: me.name });
   });
   socket.on('hug', () => {
     const me = players[socket.id]; if (!me) return;
+    if (handPair) { handPair = null; io.emit('hand', { pair: null, by: socket.id, name: me.name }); }
+    if (seated.size) { seated.clear(); io.emit('sit', { seated: [], by: socket.id, name: me.name }); }
     io.emit('hug', { from: socket.id, name: me.name });
   });
   socket.on('heart', () => {
@@ -173,7 +183,10 @@ io.on('connection', (socket) => {
   socket.on('sit', (d) => {
     const me = players[socket.id]; if (!me) return;
     if (d && d.active === false) seated.delete(socket.id);
-    else seated.add(socket.id);
+    else {
+      if (handPair) { handPair = null; io.emit('hand', { pair: null, by: socket.id, name: me.name }); }
+      seated.add(socket.id);
+    }
     io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
   });
   socket.on('cancelPose', () => {

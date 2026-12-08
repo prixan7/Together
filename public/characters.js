@@ -310,16 +310,27 @@ export function animateModel(g, speed, dt) {
   if (mv !== g.moving) {
     g.moving = mv;
     if (mv) {
-      if (g.walk) { g.walk.paused = false; g.walk.reset().fadeIn(0.16).play(); }
-      if (g.idle) g.idle.fadeOut(0.16);
+      if (g.walk) { g.walk.paused = false; g.walk.reset().fadeIn(0.24).play(); }
+      if (g.idle) g.idle.fadeOut(0.24);
     } else if (g.idle) {
-      g.idle.reset().fadeIn(0.2).play();
-      if (g.walk) g.walk.fadeOut(0.2);
+      g.idle.reset().fadeIn(0.26).play();
+      if (g.walk) g.walk.fadeOut(0.26);
     } else if (g.walk) g.walk.paused = true;
   }
-  if (g.walk && mv) g.walk.timeScale = Math.max(0.75, Math.min(1.25, speed / 3.8));
+  if (g.walk && mv) g.walk.timeScale = Math.max(0.7, Math.min(1.22, speed / 4.0));
   g.mixer.update(dt);
   if (!r) return;
+
+  // Cancel kneeling/rose/hug poses immediately if character starts walking
+  if (speed > 0.35) {
+    if (r.roseTimer > 0 || r.roseKneelBlend > 0) {
+      r.roseTimer = 0; r.roseKneelBlend = 0; r.roseRole = 'none';
+      if (r.rose) r.rose.visible = false;
+    }
+    if (r.hugTimer > 0 || r.hugBlend > 0) {
+      r.hugTimer = 0; r.hugBlend = 0;
+    }
+  }
 
   // Natural eye blinking + gentle smile
   if (r.headMesh && r.blinkIdx >= 0 && r.headMesh.morphTargetInfluences) {
@@ -429,13 +440,13 @@ export function animateModel(g, speed, dt) {
   else r.sitBlend += (wantSit - r.sitBlend) * Math.min(1, dt * 6);
   const sb = r.sitBlend;
   if (sb > 0.02 && kb < 0.1 && hugB < 0.1) {
-    if (r.hips) r.hips.position.y -= 0.44 * sb;
-    rotateBoneWorld(r.leftUpLeg, _right, 1.42 * sb);
-    rotateBoneWorld(r.leftLeg, _right, -1.42 * sb);
-    rotateBoneWorld(r.leftFoot, _right, 0.10 * sb);
-    rotateBoneWorld(r.rightUpLeg, _right, 1.42 * sb);
-    rotateBoneWorld(r.rightLeg, _right, -1.42 * sb);
-    rotateBoneWorld(r.rightFoot, _right, 0.10 * sb);
+    if (r.hips) r.hips.position.y -= 0.45 * sb;
+    rotateBoneWorld(r.leftUpLeg, _right, 1.48 * sb);
+    rotateBoneWorld(r.leftLeg, _right, -1.50 * sb);
+    rotateBoneWorld(r.leftFoot, _right, 0.06 * sb);
+    rotateBoneWorld(r.rightUpLeg, _right, 1.48 * sb);
+    rotateBoneWorld(r.rightLeg, _right, -1.50 * sb);
+    rotateBoneWorld(r.rightFoot, _right, 0.06 * sb);
     if (r.sitting === 'lean') {
       // Girl leans tenderly right onto his shoulder & rests her head
       rotateBoneWorld(r.spine, _fwd, 0.14 * sb);
@@ -447,11 +458,11 @@ export function animateModel(g, speed, dt) {
       g.updateMatrixWorld(true);
       // Right hand rests gently on his arm/lap
       const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.28).addScaledVector(_right, 0.18);
-      lapR.y = 0.72;
+      lapR.y = g.position.y + 0.58;
       const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.5).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
       solveArmIK(r.rightArm, r.rightFore, r.rightHand, lapR, pR, sb);
       const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.25).addScaledVector(_right, -0.10);
-      lapL.y = 0.62;
+      lapL.y = g.position.y + 0.54;
       const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
       solveArmIK(r.leftArm, r.leftFore, r.leftHand, lapL, pL, sb);
     } else {
@@ -463,41 +474,54 @@ export function animateModel(g, speed, dt) {
       }
       g.updateMatrixWorld(true);
       if (r.sitPartnerPresent) {
-        const armAround = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, -0.02).addScaledVector(_right, -0.48);
-        armAround.y = r.targetH * 0.56;
+        const armAround = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, -0.02).addScaledVector(_right, -0.46);
+        armAround.y = g.position.y + r.targetH * 0.53;
         const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.7).addScaledVector(_up, 0.1).normalize();
         solveArmIK(r.leftArm, r.leftFore, r.leftHand, armAround, pL, sb);
       } else {
         const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.26).addScaledVector(_right, -0.16);
-        lapL.y = 0.64;
+        lapL.y = g.position.y + 0.55;
         const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
         solveArmIK(r.leftArm, r.leftFore, r.leftHand, lapL, pL, sb);
       }
       const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.26).addScaledVector(_right, 0.16);
-      lapR.y = 0.64;
+      lapR.y = g.position.y + 0.55;
       const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
       solveArmIK(r.rightArm, r.rightFore, r.rightHand, lapR, pR, sb);
     }
   }
 
-  // 4) Natural Synchronized Hand-Holding IK (clasps & gently swings in sync while walking)
+  // 4) Natural Synchronized Hand-Holding IK (relaxed shoulder, gentle swing, clasped palm)
   if (r.handHoldBlend > 0.02 && r.handSide !== 0 && r.handTargetWorld && kb < 0.1 && hugB < 0.1 && sb < 0.1) {
-    if (mv) r.handSwingPhase += dt * Math.max(2.5, speed * 1.9);
-    else r.handSwingPhase += dt * 1.1;
-    const swing = Math.sin(r.handSwingPhase) * (mv ? 0.085 : 0.015);
+    const hb = r.handHoldBlend;
+    if (mv) r.handSwingPhase += dt * Math.max(2.6, speed * 1.85);
+    else r.handSwingPhase += dt * 1.15;
+    const swing = Math.sin(r.handSwingPhase) * (mv ? 0.105 : 0.016);
+    const lift = Math.abs(Math.cos(r.handSwingPhase)) * (mv ? 0.022 : 0.005);
+
+    // Subtle natural body turn toward partner + relaxed inner shoulder
+    rotateBoneWorld(r.spine1, _up, -r.handSide * 0.05 * hb);
+    rotateBoneWorld(r.head, _up, r.handSide * 0.04 * hb);
+    const sh = r.handSide < 0 ? r.leftShoulder : r.rightShoulder;
+    const handB = r.handSide < 0 ? r.leftHand : r.rightHand;
+    rotateBoneWorld(sh, _fwd, r.handSide * 0.09 * hb);
+    rotateBoneWorld(sh, _up, -r.handSide * 0.08 * hb);
+
     _target.copy(r.handTargetWorld).addScaledVector(_fwd, swing);
-    _target.y += Math.abs(Math.cos(r.handSwingPhase)) * (mv ? 0.025 : 0.004);
+    _target.y += lift;
     r.fingerBones.forEach((fb) => {
       if ((r.handSide < 0 && fb.name.startsWith('Left')) || (r.handSide > 0 && fb.name.startsWith('Right'))) {
-        fb.rotation.z += (r.handSide < 0 ? 0.42 : -0.42) * r.handHoldBlend;
+        fb.rotation.z += (r.handSide < 0 ? 0.40 : -0.40) * hb;
       }
     });
-    _pole.copy(_fwd).multiplyScalar(-0.85).addScaledVector(_up, -0.45).addScaledVector(_right, r.handSide * 0.24).normalize();
+    g.updateMatrixWorld(true);
+    _pole.copy(_fwd).multiplyScalar(-0.78).addScaledVector(_up, -0.48).addScaledVector(_right, r.handSide * 0.36).normalize();
     if (r.handSide < 0) {
-      solveArmIK(r.leftArm, r.leftFore, r.leftHand, _target, _pole, r.handHoldBlend);
+      solveArmIK(r.leftArm, r.leftFore, r.leftHand, _target, _pole, hb * 0.92);
     } else {
-      solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, r.handHoldBlend);
+      solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, hb * 0.92);
     }
+    rotateBoneWorld(handB, _fwd, -r.handSide * 0.25 * hb);
   }
 }
 
