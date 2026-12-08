@@ -440,53 +440,52 @@ export function animateModel(g, speed, dt) {
   else r.sitBlend += (wantSit - r.sitBlend) * Math.min(1, dt * 6);
   const sb = r.sitBlend;
   if (sb > 0.02 && kb < 0.1 && hugB < 0.1) {
-    if (r.hips) r.hips.position.y -= 0.45 * sb;
-    rotateBoneWorld(r.leftUpLeg, _right, 1.48 * sb);
-    rotateBoneWorld(r.leftLeg, _right, -1.50 * sb);
-    rotateBoneWorld(r.leftFoot, _right, 0.06 * sb);
-    rotateBoneWorld(r.rightUpLeg, _right, 1.48 * sb);
-    rotateBoneWorld(r.rightLeg, _right, -1.50 * sb);
-    rotateBoneWorld(r.rightFoot, _right, 0.06 * sb);
+    if (r.hips) r.hips.position.y -= 0.43 * sb;
+    rotateBoneWorld(r.leftUpLeg, _right, 1.54 * sb);
+    rotateBoneWorld(r.leftLeg, _right, -1.54 * sb);
+    rotateBoneWorld(r.leftFoot, _right, 0.04 * sb);
+    rotateBoneWorld(r.rightUpLeg, _right, 1.54 * sb);
+    rotateBoneWorld(r.rightLeg, _right, -1.54 * sb);
+    rotateBoneWorld(r.rightFoot, _right, 0.04 * sb);
     if (r.sitting === 'lean') {
-      // Girl leans tenderly right onto his shoulder & rests her head
-      rotateBoneWorld(r.spine, _fwd, 0.14 * sb);
-      rotateBoneWorld(r.spine1, _fwd, 0.14 * sb);
-      rotateBoneWorld(r.neck, _fwd, 0.10 * sb);
-      rotateBoneWorld(r.head, _fwd, 0.18 * sb);
-      rotateBoneWorld(r.head, _right, -0.06 * sb);
-      rotateBoneWorld(r.spine, _right, -0.08 * sb);
+      // Girl leans gently onto his shoulder & keeps both hands naturally on her lap/his arm
+      rotateBoneWorld(r.spine, _fwd, 0.11 * sb);
+      rotateBoneWorld(r.spine1, _fwd, 0.10 * sb);
+      rotateBoneWorld(r.neck, _fwd, 0.08 * sb);
+      rotateBoneWorld(r.head, _fwd, 0.14 * sb);
+      rotateBoneWorld(r.head, _right, -0.04 * sb);
+      rotateBoneWorld(r.spine, _right, -0.06 * sb);
       g.updateMatrixWorld(true);
-      // Right hand rests gently on his arm/lap
-      const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.28).addScaledVector(_right, 0.18);
-      lapR.y = g.position.y + 0.58;
-      const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.5).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+      const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.28).addScaledVector(_right, 0.22);
+      lapR.y = g.position.y + 0.44;
+      const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.35).addScaledVector(_fwd, -0.55).addScaledVector(_up, -0.82).normalize();
       solveArmIK(r.rightArm, r.rightFore, r.rightHand, lapR, pR, sb);
-      const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.25).addScaledVector(_right, -0.10);
-      lapL.y = g.position.y + 0.54;
-      const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+      const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.28).addScaledVector(_right, -0.14);
+      lapL.y = g.position.y + 0.43;
+      const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.35).addScaledVector(_fwd, -0.55).addScaledVector(_up, -0.82).normalize();
       solveArmIK(r.leftArm, r.leftFore, r.leftHand, lapL, pL, sb);
     } else {
-      // Boy reclines comfortably, tilts slightly toward her, and drapes left arm around her if seated beside him
-      rotateBoneWorld(r.spine, _right, -0.14 * sb);
+      // Boy reclines comfortably, looks warmly toward her, and wraps arm gently behind her shoulders (shoulder level, elbow down)
+      rotateBoneWorld(r.spine, _right, -0.10 * sb);
       if (r.sitPartnerPresent) {
-        rotateBoneWorld(r.head, _fwd, -0.08 * sb);
-        rotateBoneWorld(r.head, _up, -0.12 * sb);
+        rotateBoneWorld(r.head, _fwd, -0.06 * sb);
+        rotateBoneWorld(r.head, _up, -0.10 * sb);
       }
       g.updateMatrixWorld(true);
       if (r.sitPartnerPresent) {
-        const armAround = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, -0.02).addScaledVector(_right, -0.46);
-        armAround.y = g.position.y + r.targetH * 0.53;
-        const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.7).addScaledVector(_up, 0.1).normalize();
+        const armAround = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, -0.12).addScaledVector(_right, -0.34);
+        armAround.y = g.position.y + 0.68;
+        const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.35).addScaledVector(_fwd, -0.55).addScaledVector(_up, -0.82).normalize();
         solveArmIK(r.leftArm, r.leftFore, r.leftHand, armAround, pL, sb);
       } else {
-        const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.26).addScaledVector(_right, -0.16);
-        lapL.y = g.position.y + 0.55;
-        const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+        const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.28).addScaledVector(_right, -0.16);
+        lapL.y = g.position.y + 0.45;
+        const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.35).addScaledVector(_fwd, -0.55).addScaledVector(_up, -0.82).normalize();
         solveArmIK(r.leftArm, r.leftFore, r.leftHand, lapL, pL, sb);
       }
-      const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.26).addScaledVector(_right, 0.16);
-      lapR.y = g.position.y + 0.55;
-      const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+      const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.28).addScaledVector(_right, 0.16);
+      lapR.y = g.position.y + 0.45;
+      const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.35).addScaledVector(_fwd, -0.55).addScaledVector(_up, -0.82).normalize();
       solveArmIK(r.rightArm, r.rightFore, r.rightHand, lapR, pR, sb);
     }
   }

@@ -900,28 +900,28 @@ export function buildMuseum(scene) {
   const sofaGroup = new THREE.Group();
   sofaGroup.position.set(0, -0.17, -80.1);
   const sofaVelvet = new THREE.MeshPhysicalMaterial({ color: 0x5c1830, roughness: 0.78, sheen: 0.45, sheenColor: new THREE.Color(0xc45878) });
-  const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.09, 1.0), darkWalnut);
-  sofaBase.position.y = 0.125;
-  [-1.16, 1.16].forEach((lx) => [-0.38, 0.38].forEach((lz) => {
+  const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.06, 0.88), darkWalnut);
+  sofaBase.position.y = 0.11;
+  [-1.16, 1.16].forEach((lx) => [-0.34, 0.34].forEach((lz) => {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.025, 0.08, 10), goldMat);
     leg.position.set(lx, 0.04, lz); sofaGroup.add(leg);
   }));
-  const seatL = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.16, 0.88), sofaVelvet);
-  seatL.position.set(-0.58, 0.25, -0.04);
-  const seatR = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.16, 0.88), sofaVelvet);
-  seatR.position.set(0.58, 0.25, -0.04);
+  const seatL = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.12, 0.74), sofaVelvet);
+  seatL.position.set(-0.58, 0.21, -0.02);
+  const seatR = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.12, 0.74), sofaVelvet);
+  seatR.position.set(0.58, 0.21, -0.02);
   const backrest = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.72, 0.22), sofaVelvet);
-  backrest.position.set(0, 0.64, 0.36); backrest.rotation.x = 0.12;
+  backrest.position.set(0, 0.56, 0.36); backrest.rotation.x = 0.12;
   [-1.22, 1.22].forEach((ax) => {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.96), sofaVelvet);
-    arm.position.set(ax, 0.42, 0);
-    const armRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.96, 14), sofaVelvet);
-    armRoll.rotation.x = Math.PI / 2; armRoll.position.set(ax, 0.64, 0);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.88), sofaVelvet);
+    arm.position.set(ax, 0.36, 0);
+    const armRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.88, 14), sofaVelvet);
+    armRoll.rotation.x = Math.PI / 2; armRoll.position.set(ax, 0.57, 0);
     sofaGroup.add(arm, armRoll);
   });
   [-0.95, 0.95].forEach((px, idx) => {
-    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.30, 0.14), mat(0xd8b978, 0.75));
-    pillow.position.set(px, 0.50, 0.16); pillow.rotation.set(-0.25, idx ? -0.35 : 0.35, idx ? 0.15 : -0.15);
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.14), mat(0xd8b978, 0.75));
+    pillow.position.set(px, 0.42, 0.16); pillow.rotation.set(-0.25, idx ? -0.35 : 0.35, idx ? 0.15 : -0.15);
     sofaGroup.add(pillow);
   });
   sofaGroup.add(sofaBase, seatL, seatR, backrest);
@@ -929,8 +929,8 @@ export function buildMuseum(scene) {
 
   const THEATRE_SOFA = {
     x: 0, z: -80.1,
-    boySeat: { x: 0.26, y: -0.17, z: -80.16, ry: Math.PI },
-    girlSeat: { x: -0.26, y: -0.17, z: -80.16, ry: Math.PI },
+    boySeat: { x: 0.25, y: -0.17, z: -80.22, ry: Math.PI },
+    girlSeat: { x: -0.25, y: -0.17, z: -80.22, ry: Math.PI },
     exitSpot: { x: 0, z: -81.35 }
   };
 
