@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Our Memory Museum</title>
+<style>
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0e0c10;font-family:Georgia,"Times New Roman",serif;color:#f3e9dc;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block}
+  #lobby{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;background:radial-gradient(ellipse at 50% 25%,#3b2a22 0,#14100f 70%)}
+  .box{width:min(420px,100%);text-align:center}
+  h1{font-weight:normal;font-size:clamp(32px,9vw,48px);margin:0 0 6px}
+  h2{font-weight:normal;font-size:26px;margin:0 0 18px}
+  .sub{opacity:.75;margin:0 0 30px}
+  .big,.go{display:block;width:100%;box-sizing:border-box;padding:18px;margin:12px 0;background:transparent;border:1px solid #b8923e;color:#f3e9dc;font:inherit;font-size:20px;cursor:pointer;border-radius:6px;transition:background .18s}
+  .big:hover,.big:focus-visible{background:#b8923e;color:#14100f}
+  .go{background:#b8923e;color:#14100f}
+  .two{display:flex;gap:12px}.two .big{margin:0;padding:30px 10px}
+  input{display:block;width:100%;box-sizing:border-box;padding:14px;margin:10px 0;background:#1d1719;border:1px solid #5a4a42;color:inherit;font:inherit;font-size:18px;border-radius:6px}
+  .back{background:none;border:0;color:#b8923e;font:inherit;font-size:15px;cursor:pointer;margin-top:10px}
+  .err{color:#ff9a8a;min-height:22px;margin:4px 0}
+
+  #hud{position:fixed;top:12px;left:14px;text-align:left;font-size:14px;white-space:pre-line;line-height:1.4;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.9);padding:6px 14px;background:rgba(14,12,16,.5);border-radius:12px;backdrop-filter:blur(4px);max-width:calc(100vw - 190px)}
+  @media (min-width:900px){#hud{left:50%;transform:translateX(-50%);text-align:center;max-width:52vw;font-size:15px}}
+  #loveToast{position:fixed;top:74px;left:50%;transform:translateX(-50%) translateY(-6px);padding:9px 18px;border-radius:20px;background:rgba(116,28,54,.88);border:1px solid #e5a3b4;color:#fff4f7;font-size:15px;opacity:0;pointer-events:none;transition:opacity .28s,transform .28s;z-index:4;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+  #loveToast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  #cap{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);max-width:min(540px,86vw);padding:11px 18px;background:rgba(14,12,16,.86);border:1px solid #b8923e;border-radius:10px;font-size:17px;font-style:italic;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3}
+  #cap.on{opacity:1}
+
+  #topBtns{position:fixed;top:12px;right:12px;z-index:4;display:flex;gap:8px}
+  .pill{padding:7px 12px;background:rgba(14,12,16,.72);border:1px solid #b8923e;color:#f3e9dc;font:inherit;font-size:13px;cursor:pointer;border-radius:18px;backdrop-filter:blur(4px)}
+  .pill:active{transform:scale(.96)}
+
+  /* Romantic action bar */
+  #loveBar{position:fixed;bottom:16px;right:14px;z-index:4;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .lbtn{display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:24px;border:1px solid #d4899b;background:rgba(42,16,26,.82);color:#ffeef2;font:inherit;font-size:14px;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.4);transition:transform .12s,background .2s,border-color .2s}
+  .lbtn:active{transform:scale(.94)}
+  .lbtn.active{background:linear-gradient(135deg,#b52f54,#d95f7c);border-color:#ffd0dc;color:#fff}
+  .lbtn:disabled{opacity:.5;cursor:default}
+
+  /* On-screen phone movement D-Pad keys */
+  #dpad{position:fixed;bottom:18px;left:16px;z-index:4;display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px}
+  #dpad.off{display:none}
+  .kbtn{display:flex;align-items:center;justify-content:center;border-radius:14px;border:1px solid rgba(184,146,62,.65);background:rgba(18,15,20,.65);color:#f3e9dc;font-size:20px;font-family:system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(5px);box-shadow:0 3px 10px rgba(0,0,0,.45);touch-action:none}
+  .kbtn.on{background:rgba(184,146,62,.85);color:#14100f;transform:scale(.94)}
+  .k-up{grid-column:2;grid-row:1}
+  .k-left{grid-column:1;grid-row:2}
+  .k-down{grid-column:2;grid-row:3}
+  .k-right{grid-column:3;grid-row:2}
+
+  #help{position:fixed;bottom:12px;left:14px;font-size:12px;opacity:.65;pointer-events:none;text-shadow:0 1px 4px #000}
+  @media (pointer:coarse),(max-width:860px){
+    #help{display:none}
+    #cap{bottom:192px}
+    #loveBar{bottom:20px;right:12px;max-width:calc(100vw - 200px)}
+    .lbtn{padding:9px 12px;font-size:13px}
+  }
+  #msg{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0e0c10;font-size:20px}
+  #msg.hide{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="lobby"><div class="box">
+  <div class="panel" id="pHome">
+    <h1>Our Memory Museum</h1><p class="sub">Walk through our memories together.</p>
+    <button class="big" id="bPlayer">Enter as Player</button>
+    <button class="big" id="bAdmin">Admin login</button>
+  </div>
+  <div class="panel" id="pGender" hidden>
+    <h2>Who is walking in?</h2>
+    <div class="two"><button class="big" data-g="m">Male</button><button class="big" data-g="f">Female</button></div>
+    <button class="back" data-back="pHome">Back</button>
+  </div>
+  <form class="panel" id="pName" hidden>
+    <h2>What should we call you?</h2>
+    <input id="name" maxlength="16" placeholder="Your name" autocomplete="off">
+    <div class="err" id="nameErr"></div>
+    <button class="go" type="submit">Enter the museum</button>
+    <button class="back" type="button" data-back="pGender">Back</button>
+  </form>
+  <form class="panel" id="pAdmin" hidden>
+    <h2>Admin login</h2>
+    <input id="aid" placeholder="Admin ID" autocomplete="username">
+    <input id="apw" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="err" id="adminErr"></div>
+    <button class="go" type="submit">Log in</button>
+    <button class="back" type="button" data-back="pHome">Back</button>
+  </form>
+</div></div>
+
+<div id="hud"></div>
+<div id="loveToast"></div>
+<div id="cap"></div>
+
+<div id="topBtns">
+  <button class="pill" id="zOut" title="Zoom out">－</button>
+  <button class="pill" id="zIn" title="Zoom in">＋</button>
+  <button class="pill" id="kToggle">Keys</button>
+  <button class="pill" id="snd">Sound on</button>
+  <button class="pill" id="leaveBtn" hidden>Leave</button>
+</div>
+
+<div id="dpad" class="off">
+  <button class="kbtn k-up" data-k="up" aria-label="Forward">▲</button>
+  <button class="kbtn k-left" data-k="left" aria-label="Left">◀</button>
+  <button class="kbtn k-right" data-k="right" aria-label="Right">▶</button>
+  <button class="kbtn k-down" data-k="down" aria-label="Backward">▼</button>
+</div>
+
+<div id="loveBar" hidden>
+  <button class="lbtn" id="btnHand">🤝 Hold Hands</button>
+  <button class="lbtn" id="btnRose">🌹 Give Rose</button>
+  <button class="lbtn" id="btnHug">🤗 Hug</button>
+  <button class="lbtn" id="btnHeart">♥ Heart</button>
+</div>
+
+<div id="help">WASD / arrows to walk · drag to look</div>
+<div id="msg" class="hide"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildMuseum } from './museum.js';
+import { loadBodies, modelAvatar, animateModel } from './characters.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e0c10);
+scene.fog = new THREE.Fog(0x141016, 26, 62);
+
+const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 95);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+
+addEventListener('resize', () => {
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const { rooms, slots, applyFrames, makeAvatar, animate, clampWalk, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
+// Lightweight PBR environment map for realistic floor, marble, glass & brass reflections
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+pm.dispose();
+const bodiesReady = loadBodies();
+
+let spawnCount = 0;
+function spawn(p) {
+  const custom = modelAvatar(p.gender, p.name);
+  if (custom) { scene.add(custom); return custom; }
+  return makeAvatar(p.gender === 'f', p.name, p.shirt, spawnCount++);
+}
+
+addEventListener('error', (e) => { if (!$('msg').classList.contains('hide')) msg('Error: ' + e.message); });
+addEventListener('unhandledrejection', (e) => { if (!$('msg').classList.contains('hide')) msg('Error: ' + (e.reason && e.reason.message || e.reason)); });
+const anim = (av, sp, dt) => (av.mixer ? animateModel(av, sp, dt) : animate(av, sp, dt));
+
+// ---------- WebAudio: soft ambient pad + footsteps + romantic chimes ----------
+let ac = null, stepT = 0;
+function audioInit() {
+  if (ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  const mg = ac.createGain(); mg.gain.value = 0.022; mg.connect(ac.destination);
+  [220, 277.2, 329.6, 440].forEach((f, i) => {
+    const o = ac.createOscillator(); o.frequency.value = f;
+    const l = ac.createOscillator(); l.frequency.value = 0.07 + i * 0.03;
+    const lg = ac.createGain(); lg.gain.value = 0.4; l.connect(lg);
+    const g = ac.createGain(); g.gain.value = 0.5; lg.connect(g.gain);
+    o.connect(g).connect(mg); o.start(); l.start();
+  });
+}
+function step(vol) {
+  if (!ac || ac.state !== 'running') return;
+  const n = ac.createBufferSource(), b = ac.createBuffer(1, 2205, 44100), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  n.buffer = b;
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 650;
+  const g = ac.createGain(); g.gain.value = vol;
+  n.connect(f).connect(g).connect(ac.destination); n.start();
+}
+function chime(notes = [523.25, 659.25, 783.99, 1046.5]) {
+  if (!ac || ac.state !== 'running') return;
+  notes.forEach((freq, i) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    const t = ac.currentTime + i * 0.09;
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.06, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.95);
+  });
+}
+$('snd').onclick = () => {
+  if (!ac) return;
+  if (ac.state === 'running') { ac.suspend(); $('snd').textContent = 'Sound off'; }
+  else { ac.resume(); $('snd').textContent = 'Sound on'; }
+};
+
+// ---------- Floating 3D Hearts & Rose Petals ----------
+const particles = [];
+const heartTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ff6d8d'; g.font = '46px Georgia'; g.textAlign = 'center'; g.fillText('♥', 32, 48);
+  return new THREE.CanvasTexture(c);
+})();
+const petalTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d91e3e';
+  g.beginPath(); g.ellipse(32, 32, 18, 11, 0.5, 0, Math.PI * 2); g.fill();
+  return new THREE.CanvasTexture(c);
+})();
+function spawnParticles(x, y, z, kind = 'heart', count = 8) {
+  for (let i = 0; i < count; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: kind === 'petal' ? petalTex : heartTex,
+      transparent: true, opacity: 0.95, depthWrite: false
+    }));
+    const s = kind === 'petal' ? 0.16 + Math.random() * 0.1 : 0.22 + Math.random() * 0.12;
+    sp.scale.set(s, s, 1);
+    sp.position.set(x + (Math.random() - 0.5) * 0.8, y + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.8);
+    scene.add(sp);
+    particles.push({
+      sp,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: 0.55 + Math.random() * 0.65,
+      vz: (Math.random() - 0.5) * 0.45,
+      life: 1.6 + Math.random() * 1.1,
+      max: 2.7
+    });
+  }
+}
+
+let toastTimer = null;
+function showLoveToast(text) {
+  const el = $('loveToast');
+  el.textContent = text;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 3400);
+}
+
+// ---------- Session persistence (survives browser refresh without restarting!) ----------
+const SAVE_KEY = 'museum_player_v1';
+const loadSession = () => { try { return JSON.parse(sessionStorage.getItem(SAVE_KEY) || 'null'); } catch { return null; } };
+let clientId = loadSession()?.clientId || (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+function saveSession() {
+  if (!myId) return;
+  try {
+    sessionStorage.setItem(SAVE_KEY, JSON.stringify({
+      clientId, name: myName, gender: myGender,
+      x: me.x, z: me.z, ry: me.ry, yaw, pitch
+    }));
+  } catch {}
+}
+addEventListener('pagehide', saveSession);
+addEventListener('beforeunload', saveSession);
+$('leaveBtn').onclick = (e) => {
+  e.stopPropagation();
+  sessionStorage.removeItem(SAVE_KEY);
+  location.reload();
+};
+
+// ---------- Login screen ----------
+let gender = '', myGender = '';
+const show = (id) => document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== id; });
+$('bPlayer').onclick = () => show('pGender');
+$('bAdmin').onclick = () => { show('pAdmin'); $('aid').focus(); };
+document.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { gender = b.dataset.g; show('pName'); $('name').focus(); }; });
+document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => show(b.dataset.back); });
+$('pName').onsubmit = (e) => {
+  e.preventDefault(); const n = $('name').value.trim();
+  if (!n) { $('nameErr').textContent = 'Enter a name to continue.'; return; }
+  start(n, gender);
+};
+$('pAdmin').onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/admin/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: $('aid').value.trim(), password: $('apw').value })
+  });
+  if (r.ok) { sessionStorage.setItem('adminToken', (await r.json()).token); location.href = '/admin'; }
+  else $('adminErr').textContent = 'Wrong ID or password.';
+};
+
+// ---------- Networking ----------
+let socket = null, myId = null, mine = null, status = '', holdingHands = false, myName = '';
+const me = { x: 0, z: 4, ry: Math.PI };
+const others = {};
+const msg = (t) => { $('msg').textContent = t; $('msg').classList.remove('hide'); };
+
+function addOther(p) {
+  if (p.id === myId || others[p.id]) return;
+  const av = spawn(p); av.position.set(p.x, 0, p.z); av.rotation.y = p.ry ?? Math.PI;
+  others[p.id] = { av, name: p.name, tx: p.x, tz: p.z, try: p.ry ?? Math.PI, lastActive: 0 };
+  setStatus();
+}
+function setStatus() {
+  const hasPartner = Object.keys(others).length > 0;
+  status = hasPartner ? 'You are both here. Walk around together.' : 'Waiting for your partner to join…';
+  lastRoom = -1;
+  updateLoveUI();
+}
+function updateLoveUI() {
+  const btn = $('btnHand');
+  if (holdingHands) {
+    btn.classList.add('active');
+    btn.textContent = '💕 Let Go';
+  } else {
+    btn.classList.remove('active');
+    btn.textContent = '🤝 Hold Hands';
+  }
+}
+
+async function start(name, g, saved = null) {
+  myName = name;
+  myGender = g;
+  $('lobby').hidden = true;
+  msg('Opening the museum…');
+  if (!saved) { try { audioInit(); } catch {} }
+  else {
+    const resumeAudio = () => { try { audioInit(); if (ac && ac.state === 'suspended') ac.resume(); } catch {} };
+    addEventListener('pointerdown', resumeAudio, { once: true });
+    addEventListener('keydown', resumeAudio, { once: true });
+  }
+  if (typeof io === 'undefined') {
+    msg('The game server is not running. Start it with npm start.');
+    return;
+  }
+  await bodiesReady;
+  const auth = { name, gender: g, clientId };
+  if (saved && typeof saved.x === 'number' && typeof saved.z === 'number') {
+    auth.x = saved.x; auth.z = saved.z; auth.ry = saved.ry ?? Math.PI;
+    if (typeof saved.yaw === 'number') yaw = saved.yaw;
+    if (typeof saved.pitch === 'number') pitch = saved.pitch;
+  }
+  socket = io({ auth });
+  socket.on('connect_error', (e) => msg('Could not reach the museum server: ' + e.message));
+  setTimeout(() => { if (!myId && $('msg').textContent.startsWith('Opening')) msg('Still connecting. The museum server may be offline.'); }, 12000);
+  socket.on('full', () => { sessionStorage.removeItem(SAVE_KEY); msg('The museum already has two visitors. Please try again later.'); });
+  socket.on('kicked', () => { sessionStorage.removeItem(SAVE_KEY); msg('The museum is closed for now.'); });
+  socket.on('init', (d) => {
+    try {
+      myId = d.you;
+      const p = d.players[myId];
+      me.x = p.x; me.z = p.z; me.ry = p.ry ?? Math.PI;
+      if (mine) scene.remove(mine);
+      mine = spawn(p);
+      mine.position.set(me.x, 0, me.z); mine.rotation.y = me.ry;
+      applyFrames(d.frames);
+      Object.values(d.players).forEach(addOther);
+      holdingHands = !!(d.handPair && d.handPair.includes(myId));
+      setStatus();
+      $('msg').classList.add('hide');
+      $('loveBar').hidden = false;
+      $('leaveBtn').hidden = false;
+      saveSession();
+      if (!loopRunning) loop();
+    } catch (e) { msg('Error: ' + e.message); console.error(e); }
+  });
+  socket.on('joined', addOther);
+  socket.on('left', (id) => {
+    if (others[id]) { scene.remove(others[id].av); delete others[id]; }
+    holdingHands = false;
+    setStatus();
+  });
+  socket.on('move', (m) => {
+    const o = others[m.id];
+    if (o) { o.tx = m.x; o.tz = m.z; o.try = m.ry; o.lastActive = performance.now(); }
+  });
+  socket.on('frames', applyFrames);
+
+  // Romantic multiplayer events
+  socket.on('hand', ({ pair, name: byName }) => {
+    const active = !!(pair && pair.includes(myId));
+    if (active !== holdingHands) {
+      holdingHands = active;
+      updateLoveUI();
+      if (active) {
+        chime([440, 554.37, 659.25]);
+        showLoveToast(`💕 Holding hands with ${Object.values(others)[0]?.name || 'your partner'}`);
+        spawnParticles(me.x, 1.4, me.z, 'heart', 8);
+      } else {
+        showLoveToast(`${byName || 'You'} let go of hands`);
+      }
+    }
+  });
+  socket.on('rose', ({ from, name: senderName }) => {
+    chime([523.25, 659.25, 783.99, 1046.5]);
+    const partner = Object.values(others)[0];
+    if (from === myId) {
+      if (partner) {
+        me.ry = Math.atan2(partner.av.position.x - me.x, partner.av.position.z - me.z);
+        if (partner.av.rig) { partner.av.rig.roseRole = 'receiver'; partner.av.rig.roseTimer = 7.5; }
+      }
+      if (mine.rig) { mine.rig.roseRole = 'giver'; mine.rig.roseTimer = 7.5; }
+      spawnParticles(me.x, 1.15, me.z, 'petal', 16);
+      showLoveToast(partner ? `🌹 You knelt & gave ${partner.name} a rose` : '🌹 Kneeling with a crimson rose');
+    } else {
+      const o = others[from];
+      if (o && o.av.rig) { o.av.rig.roseRole = 'giver'; o.av.rig.roseTimer = 7.5; }
+      if (mine.rig) { mine.rig.roseRole = 'receiver'; mine.rig.roseTimer = 7.5; }
+      if (o) me.ry = Math.atan2(o.av.position.x - me.x, o.av.position.z - me.z);
+      spawnParticles(me.x, 1.35, me.z, 'petal', 18);
+      showLoveToast(`🌹 ${senderName} knelt & gave you a rose!`);
+    }
+  });
+  socket.on('hug', ({ from, name: senderName }) => {
+    chime([392, 493.88, 587.33, 783.99]);
+    const partner = Object.values(others)[0];
+    if (mine.rig) mine.rig.hugTimer = 4.5;
+    if (partner && partner.av.rig) partner.av.rig.hugTimer = 4.5;
+    if (partner) {
+      const mx = (me.x + partner.av.position.x) / 2, mz = (me.z + partner.av.position.z) / 2;
+      const dx = partner.av.position.x - me.x, dz = partner.av.position.z - me.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.05 && d < 5.0) {
+        const nx = dx / d, nz = dz / d;
+        const [gx, gz] = clampWalk(me.x, me.z, mx - nx * 0.21, mz - nz * 0.21);
+        me.x = gx; me.z = gz;
+        me.ry = Math.atan2(nx, nz);
+      }
+      spawnParticles(mx, 1.45, mz, 'heart', 14);
+    } else {
+      spawnParticles(me.x, 1.45, me.z, 'heart', 10);
+    }
+    showLoveToast(from === myId ? `🤗 Hugging ${partner?.name || 'partner'}` : `🤗 ${senderName} hugged you!`);
+  });
+  socket.on('heart', ({ from, name: senderName }) => {
+    chime([587.33, 739.99, 880]);
+    const target = from === myId ? { x: me.x, z: me.z } : (others[from]?.av.position || { x: me.x, z: me.z });
+    spawnParticles(target.x, 1.7, target.z, 'heart', 10);
+    if (from !== myId) showLoveToast(`♥ ${senderName} sent you love!`);
+  });
+  socket.on('cancelPose', ({ from }) => {
+    if (mine && mine.rig) {
+      mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
+      if (from === myId) { mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; }
+    }
+    const partner = Object.values(others)[0];
+    if (partner && partner.av.rig) {
+      partner.av.rig.hugTimer = 0; partner.av.rig.hugBlend = 0;
+      if (from !== myId) { partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; }
+    }
+  });
+}
+
+// ---------- Love Button Handlers ----------
+$('btnHand').onclick = (e) => {
+  e.stopPropagation();
+  if (!socket) return;
+  const partner = Object.values(others)[0];
+  if (!partner) { showLoveToast('Waiting for your partner to join first'); return; }
+  if (!holdingHands) {
+    const dist = Math.hypot(partner.av.position.x - me.x, partner.av.position.z - me.z);
+    if (dist > 4.6) {
+      showLoveToast(`Walk closer to ${partner.name} to hold hands (${dist.toFixed(1)}m away)`);
+      return;
+    }
+  }
+  socket.emit('hand', { active: !holdingHands });
+};
+$('btnRose').onclick = (e) => { e.stopPropagation(); if (socket) socket.emit('rose'); };
+$('btnHug').onclick = (e) => {
+  e.stopPropagation();
+  if (!socket) return;
+  const partner = Object.values(others)[0];
+  if (!partner) { showLoveToast('Waiting for your partner to join first'); return; }
+  const dist = Math.hypot(partner.av.position.x - me.x, partner.av.position.z - me.z);
+  if (dist > 4.6) { showLoveToast(`Walk closer to ${partner.name} to hug (${dist.toFixed(1)}m away)`); return; }
+  socket.emit('hug');
+};
+$('btnHeart').onclick = (e) => { e.stopPropagation(); if (socket) socket.emit('heart'); };
+
+// ---------- Controls: Desktop Keyboard + Phone D-Pad Keys + Drag Look ----------
+const keys = {};
+addEventListener('keydown', (e) => { keys[e.code] = true; });
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+const touchKeys = { up: false, down: false, left: false, right: false };
+const isTouchDevice = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 || innerWidth < 860;
+const dpadEl = $('dpad');
+if (isTouchDevice) dpadEl.classList.remove('off');
+$('kToggle').onclick = (e) => { e.stopPropagation(); dpadEl.classList.toggle('off'); };
+
+document.querySelectorAll('.kbtn').forEach((btn) => {
+  const k = btn.dataset.k;
+  const setK = (on, e) => {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    touchKeys[k] = on;
+    btn.classList.toggle('on', on);
+  };
+  btn.addEventListener('pointerdown', (e) => { btn.setPointerCapture(e.pointerId); setK(true, e); });
+  btn.addEventListener('pointerup', (e) => setK(false, e));
+  btn.addEventListener('pointercancel', (e) => setK(false, e));
+  btn.addEventListener('lostpointercapture', () => setK(false));
+});
+
+let yaw = 0, pitch = 0.26, camDist = 4.3;
+const pts = new Map();
+let pinchDist0 = 0;
+$('zIn').onclick = (e) => { e.stopPropagation(); camDist = clamp(camDist - 0.7, 1.6, 8.5); };
+$('zOut').onclick = (e) => { e.stopPropagation(); camDist = clamp(camDist + 0.7, 1.6, 8.5); };
+renderer.domElement.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camDist = clamp(camDist * (e.deltaY > 0 ? 1.09 : 0.92), 1.6, 8.5);
+}, { passive: false });
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinchDist0 = Math.hypot(a.x - b.x, a.y - b.y);
+  }
+});
+addEventListener('pointermove', (e) => {
+  const p = pts.get(e.pointerId);
+  if (!p) return;
+  if (pts.size >= 2) {
+    p.x = e.clientX; p.y = e.clientY;
+    const [a, b] = [...pts.values()];
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchDist0 > 10 && d1 > 10) camDist = clamp(camDist * (pinchDist0 / d1), 1.6, 8.5);
+    pinchDist0 = d1;
+  } else {
+    yaw -= (e.clientX - p.x) * 0.0052;
+    pitch = clamp(pitch + (e.clientY - p.y) * 0.004, -0.05, 0.85);
+    p.x = e.clientX; p.y = e.clientY;
+  }
+});
+const releaseLook = (e) => {
+  pts.delete(e.pointerId);
+  if (pts.size < 2) pinchDist0 = 0;
+};
+addEventListener('pointerup', releaseLook);
+addEventListener('pointercancel', releaseLook);
+
+// ---------- Main Render Loop ----------
+const clock = new THREE.Clock();
+let sendT = 0, saveT = 0, lastSent = { x: 0, z: 0, ry: 0 }, lastRoom = -1, heartSpawnT = 0, videoTick = 0, loopRunning = false;
+
+function loop() {
+  if (!loopRunning) loopRunning = true;
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.08);
+
+  let f = (keys.KeyW || keys.ArrowUp || touchKeys.up ? 1 : 0) - (keys.KeyS || keys.ArrowDown || touchKeys.down ? 1 : 0);
+  let s = (keys.KeyD || keys.ArrowRight || touchKeys.right ? 1 : 0) - (keys.KeyA || keys.ArrowLeft || touchKeys.left ? 1 : 0);
+  const len = Math.hypot(f, s);
+  let speed = 0;
+
+  if (len > 0.05) {
+    // Moving immediately exits hug or kneeling-rose pose so players are never locked!
+    if (mine.rig && (mine.rig.hugTimer > 0.05 || (mine.rig.roseTimer > 0.05 && mine.rig.roseRole === 'giver'))) {
+      mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
+      mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0;
+      const p0 = Object.values(others)[0];
+      if (p0 && p0.av.rig) { p0.av.rig.hugTimer = 0; p0.av.rig.hugBlend = 0; }
+      socket.emit('cancelPose');
+    }
+    f /= len; s /= len;
+    const mx = -Math.sin(yaw) * f + Math.cos(yaw) * s;
+    const mz = -Math.cos(yaw) * f - Math.sin(yaw) * s;
+    const [nx, nz] = clampWalk(me.x, me.z, me.x + mx * 4.6 * dt, me.z + mz * 4.6 * dt);
+    me.x = nx; me.z = nz;
+    const targetRy = Math.atan2(mx, mz);
+    let diff = targetRy - me.ry;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    me.ry += diff * Math.min(1, dt * 14);
+    speed = 4.6;
+  } else if (holdingHands && !(mine.rig && mine.rig.hugTimer > 0.1) && !(mine.rig && mine.rig.roseTimer > 0.1)) {
+    // Smoothly stay close side-by-side (0.52m apart) with partner when holding hands
+    const partner = Object.values(others)[0];
+    if (partner) {
+      const rightX = Math.cos(partner.try), rightZ = -Math.sin(partner.try);
+      const sideSign = ((me.x - partner.tx) * rightX + (me.z - partner.tz) * rightZ) >= 0 ? 1 : -1;
+      const gx = partner.tx + rightX * sideSign * 0.52;
+      const gz = partner.tz + rightZ * sideSign * 0.52;
+      const distToGoal = Math.hypot(gx - me.x, gz - me.z);
+      if (distToGoal > 0.06 && distToGoal < 5.0) {
+        const [nx, nz] = clampWalk(me.x, me.z, me.x + (gx - me.x) * Math.min(1, dt * 7), me.z + (gz - me.z) * Math.min(1, dt * 7));
+        speed = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, 0.001);
+        me.x = nx; me.z = nz;
+      }
+      if (performance.now() - partner.lastActive < 350 || distToGoal < 1.2) {
+        let diff = partner.try - me.ry;
+        me.ry += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 8);
+      }
+    }
+  }
+
+  mine.position.set(me.x, 0, me.z);
+  mine.rotation.y = me.ry;
+
+  // Hand-holding & Hug exact 3D IK targets between both characters
+  const partner = Object.values(others)[0];
+  if (mine.rig) {
+    if (partner && mine.rig.hugTimer > 0) {
+      mine.rig.hugTargetPos = partner.av.position.clone();
+    }
+    if (holdingHands && partner) {
+      const dx = partner.av.position.x - me.x, dz = partner.av.position.z - me.z;
+      const rightX = -Math.cos(me.ry), rightZ = Math.sin(me.ry);
+      mine.rig.handSide = (dx * rightX + dz * rightZ) >= 0 ? 1 : -1;
+      mine.rig.handHoldBlend = Math.min(1, mine.rig.handHoldBlend + dt * 5);
+      const fx = Math.sin(me.ry), fz = Math.cos(me.ry);
+      mine.rig.handTargetWorld = new THREE.Vector3(
+        (me.x + partner.av.position.x) / 2 + fx * 0.08,
+        0.90,
+        (me.z + partner.av.position.z) / 2 + fz * 0.08
+      );
+      heartSpawnT += dt;
+      if (heartSpawnT > 1.2) {
+        heartSpawnT = 0;
+        spawnParticles((me.x + partner.av.position.x) / 2, 1.22, (me.z + partner.av.position.z) / 2, 'heart', 2);
+      }
+    } else {
+      mine.rig.handHoldBlend = Math.max(0, mine.rig.handHoldBlend - dt * 5);
+    }
+  }
+
+  anim(mine, speed, dt);
+  if (speed > 0.4) { stepT += dt; if (stepT > 0.46) { stepT = 0; step(0.24); } }
+
+  // Emit movement & persist position periodically
+  sendT += dt; saveT += dt;
+  const moved = Math.hypot(me.x - lastSent.x, me.z - lastSent.z) > 0.015 || Math.abs(me.ry - lastSent.ry) > 0.02;
+  if ((moved && sendT > 0.06) || sendT > 0.5) {
+    sendT = 0;
+    lastSent = { x: me.x, z: me.z, ry: me.ry };
+    socket.emit('move', me);
+  }
+  if (saveT > 0.45) { saveT = 0; saveSession(); }
+
+  // Smooth partner interpolation + hand-holding alignment
+  const playerCoords = [{ x: me.x, z: me.z }];
+  for (const o of Object.values(others)) {
+    const px = o.av.position.x, pz = o.av.position.z;
+    o.av.position.x += (o.tx - px) * Math.min(1, dt * 11);
+    o.av.position.z += (o.tz - pz) * Math.min(1, dt * 11);
+    let d = o.try - o.av.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    o.av.rotation.y += d * Math.min(1, dt * 11);
+    const osp = Math.hypot(o.av.position.x - px, o.av.position.z - pz) / Math.max(dt, 0.001);
+    if (o.av.rig) {
+      if (o.av.rig.hugTimer > 0) o.av.rig.hugTargetPos = mine.position.clone();
+      if (holdingHands) {
+        const dx = me.x - o.av.position.x, dz = me.z - o.av.position.z;
+        const rightX = -Math.cos(o.av.rotation.y), rightZ = Math.sin(o.av.rotation.y);
+        o.av.rig.handSide = (dx * rightX + dz * rightZ) >= 0 ? 1 : -1;
+        o.av.rig.handHoldBlend = Math.min(1, o.av.rig.handHoldBlend + dt * 5);
+        const fx = Math.sin(o.av.rotation.y), fz = Math.cos(o.av.rotation.y);
+        o.av.rig.handTargetWorld = new THREE.Vector3(
+          (me.x + o.av.position.x) / 2 + fx * 0.08,
+          0.90,
+          (me.z + o.av.position.z) / 2 + fz * 0.08
+        );
+      } else {
+        o.av.rig.handHoldBlend = Math.max(0, o.av.rig.handHoldBlend - dt * 5);
+      }
+    }
+    anim(o.av, osp > 0.45 ? Math.min(osp, 4.8) : 0, dt);
+    playerCoords.push({ x: o.av.position.x, z: o.av.position.z });
+  }
+
+  // Update floating hearts & rose petals
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { scene.remove(p.sp); p.sp.material.dispose(); particles.splice(i, 1); continue; }
+    p.sp.position.x += p.vx * dt;
+    p.sp.position.y += p.vy * dt;
+    p.sp.position.z += p.vz * dt;
+    p.sp.material.opacity = Math.min(1, p.life * 0.9);
+  }
+
+  // Camera follow with pinch/wheel zoom & curved-wall collision raymarch
+  const dist = camDist;
+  const idealX = me.x + Math.sin(yaw) * Math.cos(pitch) * dist;
+  const idealZ = me.z + Math.cos(yaw) * Math.cos(pitch) * dist;
+  const [camX, camZ] = clampCamera(me.x, me.z, idealX, idealZ);
+  cam.position.set(camX, 1.5 + Math.sin(pitch) * dist, camZ);
+  cam.lookAt(me.x, 1.38, me.z);
+
+  const room = getRoomAt(me.x, me.z);
+  if (room !== lastRoom) {
+    lastRoom = room;
+    $('hud').textContent = rooms[room].n + '\n' + status;
+  }
+
+  updateMuseum(dt, playerCoords, room);
+
+  // Caption proximity + smart off-screen video pause to avoid lag
+  videoTick += dt;
+  const checkVideos = videoTick > 0.2;
+  if (checkVideos) videoTick = 0;
+  let near = null, best = 6.2;
+  slots.forEach((sl) => {
+    if (!sl.has) return;
+    const d = Math.hypot(sl.x - me.x, sl.z - me.z);
+    if (d < best) { best = d; near = sl; }
+    if (sl.video && checkVideos) {
+      if (d < 15) {
+        if (sl.video.paused) sl.video.play().catch(() => {});
+        sl.video.muted = d > 8.5;
+        if (d <= 8.5) sl.video.volume = clamp(1 - d / 8.5, 0.05, 1);
+      } else if (!sl.video.paused) {
+        sl.video.pause();
+      }
+    }
+  });
+  const cap = $('cap');
+  if (near && near.caption) { cap.textContent = near.caption; cap.classList.add('on'); }
+  else cap.classList.remove('on');
+
+  renderer.render(scene, cam);
+}
+
+// Auto-resume immediately on page refresh if session exists
+const restored = loadSession();
+if (restored && restored.name && restored.gender) {
+  start(restored.name, restored.gender, restored);
+}
+</script>
+</body>
+</html>

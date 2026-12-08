@@ -1,0 +1,399 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+
+const bodies = {};
+
+function stripRootXZ(clip) {
+  const c = clip.clone();
+  c.tracks.forEach((t) => {
+    if (t.name === 'Hips.position' || t.name.endsWith('.Hips.position')) {
+      for (let i = 0; i < t.values.length; i += 3) {
+        t.values[i] = 0;
+        t.values[i + 2] = 0;
+      }
+    }
+  });
+  return c;
+}
+
+// Loads bundled game-ready rigged .glb avatars & idle/walk motion-capture clips
+export async function loadBodies() {
+  let avail = { m: null, f: null };
+  try {
+    const r = await fetch('/api/models');
+    if (r.ok) avail = await r.json();
+  } catch { return; }
+
+  const gltfLoader = new GLTFLoader();
+  await Promise.all([['m', 'male'], ['f', 'female']].map(async ([g, n]) => {
+    try {
+      if (avail[g] === 'glb') {
+        const [modelRes, idleRes, walkRes] = await Promise.all([
+          gltfLoader.loadAsync(`/models/${n}.glb`),
+          gltfLoader.loadAsync(`/models/${g}_idle.glb`).catch(() => null),
+          gltfLoader.loadAsync(`/models/${g}_walk.glb`).catch(() => null)
+        ]);
+        const clips = [...(modelRes.animations || [])];
+        if (idleRes && idleRes.animations.length) {
+          const ic = stripRootXZ(idleRes.animations[0]); ic.name = 'idle'; clips.push(ic);
+        }
+        if (walkRes && walkRes.animations.length) {
+          const wc = stripRootXZ(walkRes.animations[0]); wc.name = 'walk'; clips.push(wc);
+        }
+        bodies[g] = { obj: modelRes.scene, clips };
+      } else if (avail[g] === 'fbx') {
+        const l = new FBXLoader();
+        const idle = await l.loadAsync(`/models/${n}_idle.fbx`);
+        idle.animations.forEach((a) => { a.name = 'idle'; });
+        const clips = [...idle.animations];
+        try {
+          const w = await l.loadAsync(`/models/${n}_walk.fbx`);
+          w.animations.forEach((a) => { a.name = 'walk'; });
+          clips.push(...w.animations);
+        } catch {}
+        bodies[g] = { obj: idle, clips };
+      }
+    } catch (e) {
+      console.warn('Could not load ' + n + ' GLB model, using fallback avatar', e);
+    }
+  }));
+}
+
+// ---------- Shared 3D Rose & UI Sprite Helpers ----------
+export function createRose() {
+  const g = new THREE.Group();
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x265c2e, roughness: 0.65 });
+  const petalMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc81632, roughness: 0.38, sheen: 0.7, sheenColor: new THREE.Color(0xff708a), side: THREE.DoubleSide
+  });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0075, 0.34, 8), stemMat);
+  stem.position.y = 0.14;
+  g.add(stem);
+  [-1, 1].forEach((s, i) => {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), stemMat);
+    leaf.scale.set(0.55, 1.3, 0.18);
+    leaf.position.set(s * 0.024, 0.15 + i * 0.05, 0.01);
+    leaf.rotation.z = -s * 0.85;
+    g.add(leaf);
+  });
+  const head = new THREE.Group();
+  head.position.y = 0.32;
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), petalMat));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const r = i < 4 ? 0.022 : 0.034;
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8, 0, Math.PI * 1.1, 0, Math.PI * 0.75), petalMat);
+    p.position.set(Math.cos(a) * r * 0.5, i < 4 ? 0.008 : 0.002, Math.sin(a) * r * 0.5);
+    p.rotation.y = -a + Math.PI / 2;
+    p.rotation.x = i < 4 ? 0.35 : 0.65;
+    head.add(p);
+  }
+  g.add(head);
+  return g;
+}
+
+const blobTexCache = { tex: null };
+export function blob() {
+  if (!blobTexCache.tex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const r = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    r.addColorStop(0, 'rgba(0,0,0,0.52)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    blobTexCache.tex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 0.95),
+    new THREE.MeshBasicMaterial({ map: blobTexCache.tex, transparent: true, depthWrite: false })
+  );
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.02;
+  return m;
+}
+
+function nameLabel(text, y = 1.98) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = '600 28px Georgia, serif'; g.textAlign = 'center';
+  g.fillStyle = '#fff8ef'; g.shadowColor = 'rgba(0,0,0,0.85)'; g.shadowBlur = 8;
+  g.fillText(text, 128, 42);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  s.scale.set(1.25, 0.31, 1); s.position.y = y;
+  return s;
+}
+
+// ---------- World-Space Bone Rotation & 2-Bone Analytical IK ----------
+const _vA = new THREE.Vector3();
+const _vB = new THREE.Vector3();
+const _vC = new THREE.Vector3();
+const _vD = new THREE.Vector3();
+const _vE = new THREE.Vector3();
+const _vN = new THREE.Vector3();
+const _qP = new THREE.Quaternion();
+const _qPI = new THREE.Quaternion();
+const _qW = new THREE.Quaternion();
+const _qL = new THREE.Quaternion();
+const _qId = new THREE.Quaternion();
+
+function rotateBoneWorld(bone, worldAxis, angle) {
+  if (!bone || !bone.parent || Math.abs(angle) < 1e-4) return;
+  bone.parent.getWorldQuaternion(_qP);
+  _qPI.copy(_qP).invert();
+  _qW.setFromAxisAngle(worldAxis, angle);
+  _qL.copy(_qPI).multiply(_qW).multiply(_qP);
+  bone.quaternion.premultiply(_qL);
+}
+
+function aimBoneToward(bone, currentEndWorld, desiredDirWorld, blend) {
+  if (!bone || !bone.parent || blend <= 0.001) return;
+  bone.getWorldPosition(_vA);
+  _vB.subVectors(currentEndWorld, _vA);
+  if (_vB.lengthSq() < 1e-6) return;
+  _vB.normalize();
+  _vC.copy(desiredDirWorld).normalize();
+  _qW.setFromUnitVectors(_vB, _vC);
+  _qW.slerp(_qId, 1 - THREE.MathUtils.clamp(blend, 0, 1));
+  bone.parent.getWorldQuaternion(_qP);
+  _qPI.copy(_qP).invert();
+  _qL.copy(_qPI).multiply(_qW).multiply(_qP);
+  bone.quaternion.premultiply(_qL);
+}
+
+function solveArmIK(arm, fore, hand, targetWorld, poleDirWorld, blend) {
+  if (!arm || !fore || !hand || blend <= 0.005) return;
+  arm.updateMatrixWorld(true);
+  arm.getWorldPosition(_vA);
+  fore.getWorldPosition(_vB);
+  hand.getWorldPosition(_vC);
+  const L1 = Math.max(0.08, _vA.distanceTo(_vB));
+  const L2 = Math.max(0.08, _vB.distanceTo(_vC));
+  _vD.subVectors(targetWorld, _vA);
+  const maxD = (L1 + L2) * 0.985;
+  const dist = THREE.MathUtils.clamp(_vD.length(), Math.abs(L1 - L2) + 0.04, maxD);
+  if (dist < 1e-4) return;
+  const dir = _vD.clone().divideScalar(_vD.length());
+
+  const cosA = THREE.MathUtils.clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+  const angleA = Math.acos(cosA);
+  _vN.crossVectors(dir, poleDirWorld);
+  if (_vN.lengthSq() < 1e-5) _vN.set(0, 1, 0);
+  _vN.normalize();
+
+  const upperDir = dir.clone().applyAxisAngle(_vN, angleA).normalize();
+  _vE.copy(_vA).addScaledVector(upperDir, L1); // Ideal elbow position
+
+  aimBoneToward(arm, _vB, upperDir, blend);
+  arm.updateMatrixWorld(true);
+  hand.getWorldPosition(_vC);
+  const foreDir = _vD.subVectors(targetWorld, _vE).normalize();
+  aimBoneToward(fore, _vC, foreDir, blend);
+}
+
+// ---------- Rigged 3D Game Character Instantiator ----------
+export function modelAvatar(gender, name) {
+  const b = bodies[gender];
+  if (!b) return null;
+  const o = clone(b.obj);
+
+  // Measure rest-pose static geometry bounds (avoids Three.js SkinnedMesh Box3 exaggeration!)
+  let minY = Infinity, maxY = -Infinity;
+  o.traverse((m) => {
+    if (m.isMesh && m.geometry) {
+      m.geometry.computeBoundingBox();
+      if (m.geometry.boundingBox) {
+        minY = Math.min(minY, m.geometry.boundingBox.min.y);
+        maxY = Math.max(maxY, m.geometry.boundingBox.max.y);
+      }
+      if (m.material) {
+        (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => {
+          if ('envMapIntensity' in x) x.envMapIntensity = 0.75;
+          if (x.name && /hair/i.test(x.name)) x.roughness = 0.68;
+        });
+      }
+    }
+  });
+  const targetH = gender === 'f' ? 1.66 : 1.78;
+  const rawH = Number.isFinite(maxY - minY) && (maxY - minY) > 0.2 ? (maxY - minY) : 1.76;
+  const s = targetH / rawH;
+  o.scale.setScalar(s);
+  o.position.y = -(Number.isFinite(minY) ? minY : 0) * s;
+
+  const g = new THREE.Group();
+  g.add(o, blob(), nameLabel(name, targetH + 0.22));
+
+  g.mixer = new THREE.AnimationMixer(o);
+  const walk = b.clips.find((c) => /walk|run/i.test(c.name));
+  const idle = b.clips.find((c) => /idle|stand|breath/i.test(c.name)) || b.clips.find((c) => c !== walk);
+  g.walk = walk && g.mixer.clipAction(walk);
+  g.idle = idle && idle !== walk ? g.mixer.clipAction(idle) : null;
+  g.moving = false;
+  if (g.idle) g.idle.play(); else if (g.walk) { g.walk.play(); g.walk.paused = true; }
+
+  const rightHand = o.getObjectByName('RightHand');
+  const rose = createRose();
+  rose.scale.setScalar(0.85);
+  rose.position.set(0.015, 0.085, 0.035);
+  rose.rotation.set(0.35, 0, -0.35);
+  rose.visible = false;
+  (rightHand || o).add(rose);
+
+  const headMesh = o.getObjectByName('Wolf3D_Head') || o.getObjectByName('Wolf3D_Avatar');
+  const blinkIdx = headMesh?.morphTargetDictionary?.eyesClosed ?? -1;
+
+  g.rig = {
+    modelRoot: o,
+    targetH,
+    rose,
+    roseTimer: 0,
+    roseRole: 'giver', // 'giver' (kneels down!) or 'receiver'
+    roseKneelBlend: 0,
+    hugTimer: 0,
+    hugBlend: 0,
+    hugTargetPos: null,
+    handHoldBlend: 0,
+    handSide: 0,
+    handTargetWorld: null,
+    blinkTimer: 1.5 + Math.random() * 3,
+    hips: o.getObjectByName('Hips'),
+    spine: o.getObjectByName('Spine'),
+    spine1: o.getObjectByName('Spine1'),
+    head: o.getObjectByName('Head'),
+    leftArm: o.getObjectByName('LeftArm'),
+    leftFore: o.getObjectByName('LeftForeArm'),
+    leftHand: o.getObjectByName('LeftHand'),
+    rightArm: o.getObjectByName('RightArm'),
+    rightFore: o.getObjectByName('RightForeArm'),
+    rightHand,
+    leftUpLeg: o.getObjectByName('LeftUpLeg'),
+    leftLeg: o.getObjectByName('LeftLeg'),
+    leftFoot: o.getObjectByName('LeftFoot'),
+    rightUpLeg: o.getObjectByName('RightUpLeg'),
+    rightLeg: o.getObjectByName('RightLeg'),
+    rightFoot: o.getObjectByName('RightFoot'),
+    headMesh,
+    blinkIdx
+  };
+  return g;
+}
+
+const _fwd = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+const _target = new THREE.Vector3();
+const _pole = new THREE.Vector3();
+
+export function animateModel(g, speed, dt) {
+  const r = g.rig;
+  const mv = speed > 0.35 && !(r && r.roseKneelBlend > 0.15) && !(r && r.hugBlend > 0.15);
+  if (mv !== g.moving) {
+    g.moving = mv;
+    if (mv) {
+      if (g.walk) { g.walk.paused = false; g.walk.reset().fadeIn(0.2).play(); }
+      if (g.idle) g.idle.fadeOut(0.2);
+    } else if (g.idle) {
+      g.idle.reset().fadeIn(0.2).play();
+      if (g.walk) g.walk.fadeOut(0.2);
+    } else if (g.walk) g.walk.paused = true;
+  }
+  if (g.walk && mv) g.walk.timeScale = Math.max(0.75, Math.min(1.25, speed / 3.8));
+  g.mixer.update(dt);
+  if (!r) return;
+
+  // Natural eye blinking
+  if (r.headMesh && r.blinkIdx >= 0 && r.headMesh.morphTargetInfluences) {
+    r.blinkTimer -= dt;
+    if (r.blinkTimer <= 0) r.blinkTimer = 2.6 + Math.random() * 3.2;
+    r.headMesh.morphTargetInfluences[r.blinkIdx] = r.blinkTimer < 0.14 ? Math.sin((r.blinkTimer / 0.14) * Math.PI) : 0;
+  }
+
+  // Character world orientation basis
+  const ry = g.rotation.y;
+  _fwd.set(Math.sin(ry), 0, Math.cos(ry));
+  _right.set(-Math.cos(ry), 0, Math.sin(ry));
+  g.updateMatrixWorld(true);
+
+  // 1) Kneel Down & Give Rose Pose
+  if (r.roseTimer > 0) r.roseTimer = Math.max(0, r.roseTimer - dt);
+  const wantKneel = r.roseTimer > 0.4 && r.roseRole === 'giver' ? 1 : 0;
+  r.roseKneelBlend += (wantKneel - r.roseKneelBlend) * Math.min(1, dt * 6);
+  const kb = r.roseKneelBlend;
+
+  if (r.roseTimer > 0) {
+    r.rose.visible = true;
+    const rb = Math.min(1, r.roseTimer * 2, (7.5 - r.roseTimer + 0.6) * 2);
+    if (kb > 0.02) {
+      // Drop smoothly onto right knee, left foot planted forward
+      if (r.hips) r.hips.position.y -= 0.41 * kb;
+      rotateBoneWorld(r.leftUpLeg, _right, 1.22 * kb);
+      rotateBoneWorld(r.leftLeg, _right, -1.26 * kb);
+      rotateBoneWorld(r.leftFoot, _right, 0.06 * kb);
+      rotateBoneWorld(r.rightUpLeg, _right, -0.22 * kb);
+      rotateBoneWorld(r.rightLeg, _right, -1.42 * kb);
+      rotateBoneWorld(r.spine, _right, -0.10 * kb);
+      rotateBoneWorld(r.head, _right, 0.18 * kb);
+      // Extend right hand forward holding the rose upward
+      g.updateMatrixWorld(true);
+      _target.copy(g.position).addScaledVector(_fwd, 0.56).addScaledVector(_right, 0.12);
+      _target.y += r.targetH * 0.62;
+      _pole.copy(_fwd).multiplyScalar(-0.4).addScaledVector(_up, -0.6).addScaledVector(_right, 0.35).normalize();
+      solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, Math.min(1, rb));
+    } else {
+      // Receiver holds rose near heart softly
+      g.updateMatrixWorld(true);
+      _target.copy(g.position).addScaledVector(_fwd, 0.32).addScaledVector(_right, 0.04);
+      _target.y += r.targetH * 0.68;
+      _pole.copy(_fwd).multiplyScalar(-0.5).addScaledVector(_up, -0.4).addScaledVector(_right, 0.4).normalize();
+      solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, Math.min(1, rb));
+    }
+  } else {
+    r.rose.visible = false;
+  }
+
+  // 2) Real Two-Arm Hug / Embrace Pose
+  if (r.hugTimer > 0) r.hugTimer = Math.max(0, r.hugTimer - dt);
+  const wantHug = r.hugTimer > 0.35 ? 1 : 0;
+  r.hugBlend += (wantHug - r.hugBlend) * Math.min(1, dt * 6);
+  const hugB = r.hugBlend;
+  if (hugB > 0.02) {
+    // Lean torso gently in & tilt head tenderly to the side
+    rotateBoneWorld(r.spine1, _right, 0.08 * hugB);
+    rotateBoneWorld(r.head, _fwd, 0.22 * hugB);
+    rotateBoneWorld(r.head, _up, 0.14 * hugB);
+    g.updateMatrixWorld(true);
+    const pCenter = r.hugTargetPos || _vE.copy(g.position).addScaledVector(_fwd, 0.44);
+    // Right arm wraps around partner's left upper back
+    const rTarget = new THREE.Vector3().copy(pCenter).addScaledVector(_fwd, 0.18).addScaledVector(_right, -0.14);
+    rTarget.y = r.targetH * 0.74;
+    const rPole = new THREE.Vector3().copy(_right).multiplyScalar(0.8).addScaledVector(_up, -0.35).normalize();
+    solveArmIK(r.rightArm, r.rightFore, r.rightHand, rTarget, rPole, hugB);
+    // Left arm wraps around partner's right lower back / waist
+    const lTarget = new THREE.Vector3().copy(pCenter).addScaledVector(_fwd, 0.16).addScaledVector(_right, 0.16);
+    lTarget.y = r.targetH * 0.64;
+    const lPole = new THREE.Vector3().copy(_right).multiplyScalar(-0.8).addScaledVector(_up, -0.4).normalize();
+    solveArmIK(r.leftArm, r.leftFore, r.leftHand, lTarget, lPole, hugB);
+  }
+
+  // 3) Real Hand-Holding IK (clasps partner's hand at hip level, never sticks out awkwardly)
+  if (r.handHoldBlend > 0.02 && r.handSide !== 0 && r.handTargetWorld && kb < 0.1 && hugB < 0.1) {
+    _pole.copy(_fwd).multiplyScalar(-0.75).addScaledVector(_up, -0.25).addScaledVector(_right, r.handSide * 0.35).normalize();
+    if (r.handSide < 0) {
+      solveArmIK(r.leftArm, r.leftFore, r.leftHand, r.handTargetWorld, _pole, r.handHoldBlend);
+    } else {
+      solveArmIK(r.rightArm, r.rightFore, r.rightHand, r.handTargetWorld, _pole, r.handHoldBlend);
+    }
+  }
+}
+
+// Fallback lightweight procedural avatar (only used if GLB files are missing)
+export function buildRealisticAvatar(female, name) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: female ? 0xd97d98 : 0x567ba8, roughness: 0.6 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.9, 6, 12), m);
+  body.position.y = 0.9;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), new THREE.MeshStandardMaterial({ color: 0xf1c7a7, roughness: 0.6 }));
+  head.position.y = 1.58;
+  g.add(body, head, blob(), nameLabel(name, 1.92));
+  return g;
+}
+export function animateSculpted() {}

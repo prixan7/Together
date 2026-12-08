@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Museum admin</title>
+<style>
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0e0c10;color:#f3e9dc;font-family:Georgia,serif}
+  header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;gap:8px;align-items:center;padding:8px 12px;background:rgba(14,12,16,.92);border-bottom:1px solid #5a4a42;font-size:13px;flex-wrap:wrap}
+  header .sp{flex:1}
+  button{padding:7px 12px;background:#b8923e;border:0;color:#14100f;font:inherit;cursor:pointer;border-radius:4px}
+  button.alt{background:transparent;border:1px solid #b8923e;color:#b8923e}
+  button.alt.active{background:#b8923e;color:#14100f}
+  button.danger{background:transparent;border:1px solid #d46a6a;color:#ff9e9e;padding:5px 8px}
+  button.danger:hover{background:#8a2c2c;color:#fff}
+  button:disabled{opacity:.5}
+  #visitorList{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .vchip{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.06);border:1px solid #5a4a42;border-radius:6px;padding:2px 4px}
+  .vchip .povbtn{padding:4px 8px;font-size:12px}
+  #hint{position:fixed;top:56px;left:0;right:0;text-align:center;font-size:13px;opacity:.75;pointer-events:none;z-index:2;text-shadow:0 1px 4px #000}
+  #panel{position:fixed;z-index:6;left:0;right:0;bottom:0;max-height:64vh;overflow:auto;box-sizing:border-box;padding:16px;background:#1a1416;border-top:1px solid #b8923e}
+  @media (min-width:800px){#panel{left:auto;top:52px;width:360px;max-height:none;border-top:0;border-left:1px solid #b8923e}}
+  #panel h2,#pwModal h2{font-weight:normal;font-size:19px;margin:0 0 10px;color:#b8923e}
+  #prev{height:150px;background:#2a2630;display:flex;align-items:center;justify-content:center;margin-bottom:10px;overflow:hidden;font-size:14px}
+  #prev img,#prev video{max-width:100%;max-height:100%}
+  .note{white-space:pre-wrap;padding:10px;background:#f4ecdc;color:#2b1d14;max-height:100%;overflow:auto;font-size:14px;width:100%;box-sizing:border-box}
+  label{display:block;font-size:13px;opacity:.85;margin-top:10px}
+  input[type=text],input[type=password],textarea{width:100%;box-sizing:border-box;padding:9px;margin-top:4px;background:#241f2b;border:1px solid #5a4a62;color:inherit;font:inherit;border-radius:4px}
+  input[type=file]{width:100%;margin-top:4px;font-size:13px}
+  .row{display:flex;gap:8px;margin-top:14px}
+  #pwBack{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:16px}
+  #pwModal{width:min(360px,100%);background:#1a1416;border:1px solid #b8923e;padding:18px;border-radius:6px}
+  #pwErr{color:#ff9a8a;min-height:18px;font-size:13px;margin-top:6px}
+  #toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:9;background:#b8923e;color:#14100f;padding:10px 16px;display:none;border-radius:6px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <b id="modeTitle">Museum admin · top view</b>
+  <div id="visitorList"><span>No visitors inside</span></div>
+  <span class="sp"></span>
+  <button class="alt active" id="btnTopView">Top View</button>
+  <button class="alt" id="btnPw">Password</button>
+  <button class="alt" id="kick">Remove all</button>
+  <button class="alt" id="out">Log out</button>
+</header>
+<div id="hint">Drag to move · pinch or scroll to zoom · tap a pad by a wall to edit that frame</div>
+
+<aside id="panel" hidden>
+  <h2 id="title"></h2>
+  <div id="prev"></div>
+  <label>Photo or video<input type="file" id="file" accept="image/*,video/*"></label>
+  <label>Or write a note (shown on the frame)<textarea id="text" rows="3" maxlength="600"></textarea></label>
+  <label>Caption<input type="text" id="cap" maxlength="200" placeholder="A date, a place, a memory"></label>
+  <div class="row"><button id="save">Save</button><button class="alt" id="rm">Remove</button><button class="alt" id="close">Close</button></div>
+</aside>
+
+<div id="pwBack" hidden>
+  <form id="pwModal">
+    <h2>Change Admin Password</h2>
+    <label>Current password<input type="password" id="curPw" required autocomplete="current-password"></label>
+    <label>New password (min 4 chars)<input type="password" id="newPw" minlength="4" required autocomplete="new-password"></label>
+    <label>Confirm new password<input type="password" id="cfmPw" minlength="4" required autocomplete="new-password"></label>
+    <div id="pwErr"></div>
+    <div class="row"><button type="submit" id="savePw">Update Password</button><button type="button" class="alt" id="cancelPw">Cancel</button></div>
+  </form>
+</div>
+
+<div id="toast"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildMuseum, slotName } from './museum.js';
+import { loadBodies, modelAvatar, animateModel } from './characters.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const token = sessionStorage.getItem('adminToken');
+if (!token) location.href = '/';
+
+const api = async (u, o = {}) => {
+  const r = await fetch(u, { ...o, headers: { 'x-token': token, ...(o.headers || {}) } });
+  if (r.status === 401) { sessionStorage.removeItem('adminToken'); location.href = '/'; }
+  return r;
+};
+const say = (t) => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; setTimeout(() => { e.style.display = 'none'; }, 2400); };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e0c10);
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+pm.dispose();
+
+const { rooms, slots, applyFrames, makeAvatar, animate, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
+const bodiesReady = loadBodies();
+
+// Collect ceiling/roof meshes so Top View can hide them and Player POV can show them
+const roofMeshes = [];
+scene.traverse((o) => {
+  if (o.isMesh && o.position.y > 6.2) { roofMeshes.push(o); o.visible = false; }
+});
+
+function tag(text, w, op = 1) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+  g.font = '46px Georgia'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 8; g.fillText(text, 256, 80);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: op, depthTest: false }));
+  s.scale.set(w, w / 4, 1); s.renderOrder = 9; return s;
+}
+
+const mapOverlays = [];
+rooms.forEach((rm) => {
+  const t = tag(rm.n, 10, 0.58); t.position.set(rm.cx, 1.2, rm.cz); scene.add(t); mapOverlays.push(t);
+});
+const SHORT = ['L1', 'L2', 'R1', 'R2', 'F1', 'F2'];
+const markers = slots.map((s, i) => {
+  const nx = Math.sin(s.ry), nz = Math.cos(s.ry);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 1.15), new THREE.MeshBasicMaterial({ color: 0x8a7240 }));
+  m.position.set(s.x + nx * 1.1, 0.35, s.z + nz * 1.1);
+  m.rotation.y = s.ry;
+  m.userData.i = i; scene.add(m);
+  const t = tag(SHORT[i % 6], 2.4); t.position.set(m.position.x, 1.2, m.position.z); scene.add(t);
+  mapOverlays.push(m, t);
+  return m;
+});
+
+let frames = {}, sel = null;
+function paint() { markers.forEach((m, i) => m.material.color.set(i === sel ? 0xffffff : frames[i] ? 0x3fae6a : 0x8a7240)); }
+async function reload() { frames = await (await fetch('/api/frames')).json(); applyFrames(frames); paint(); }
+
+// ---------- Cameras: Top-Down Orthographic + Player POV Perspective ----------
+const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+orthoCam.up.set(0, 0, -1);
+const povCam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 95);
+
+let cx = 18, cz = -42, vh = 95;
+let povId = null, povYawOff = 0, povPitch = 0.24, povDist = 4.0;
+
+function setViewMode(id) {
+  povId = id && others[id] ? id : null;
+  const inPov = !!povId;
+  roofMeshes.forEach((m) => { m.visible = inPov; });
+  mapOverlays.forEach((m) => { m.visible = !inPov; });
+  scene.fog = inPov ? new THREE.Fog(0x141016, 26, 62) : null;
+  Object.values(others).forEach((o) => o.av.scale.setScalar(inPov ? 1 : 2.2));
+  $('btnTopView').classList.toggle('active', !inPov);
+  if (inPov) {
+    $('panel').hidden = true;
+    $('modeTitle').textContent = `Watching POV · ${others[povId].name}`;
+    $('hint').textContent = 'Drag to look around · scroll or pinch to zoom · click Top View to return';
+    povYawOff = 0; povPitch = 0.24; povDist = 4.0;
+  } else {
+    $('modeTitle').textContent = 'Museum admin · top view';
+    $('hint').textContent = 'Drag to move · pinch or scroll to zoom · tap a pad by a wall to edit that frame';
+  }
+  renderVisitors();
+}
+
+function fit() {
+  const a = innerWidth / innerHeight;
+  orthoCam.left = -vh * a / 2; orthoCam.right = vh * a / 2; orthoCam.top = vh / 2; orthoCam.bottom = -vh / 2;
+  orthoCam.position.set(cx, 80, cz); orthoCam.lookAt(cx, 0, cz); orthoCam.updateProjectionMatrix();
+  povCam.aspect = a; povCam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', fit); fit();
+
+$('btnTopView').onclick = () => setViewMode(null);
+
+const cv = renderer.domElement, pts = new Map(); let moved = 0;
+cv.style.touchAction = 'none';
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
+cv.addEventListener('pointermove', (e) => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY;
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d1 > 5) {
+      if (povId) povDist = clamp(povDist * d0 / d1, 1.6, 8.5);
+      else vh = clamp(vh * d0 / d1, 12, 130);
+    }
+    moved = 99;
+  } else {
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy);
+    if (povId) {
+      povYawOff -= dx * 0.0052;
+      povPitch = clamp(povPitch + dy * 0.004, -0.05, 0.85);
+    } else {
+      const k = vh / innerHeight;
+      cx = clamp(cx - dx * k, -28, 70); cz = clamp(cz - dy * k, -108, 28);
+    }
+    p.x = e.clientX; p.y = e.clientY;
+  }
+  if (!povId) fit();
+});
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (povId) povDist = clamp(povDist * (e.deltaY > 0 ? 1.09 : 0.92), 1.6, 8.5);
+  else { vh = clamp(vh * (e.deltaY > 0 ? 1.1 : 0.9), 12, 130); fit(); }
+}, { passive: false });
+
+const ray = new THREE.Raycaster();
+const up = (e) => {
+  if (!povId && pts.size === 1 && moved < 8) {
+    ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), orthoCam);
+    const h = ray.intersectObjects(markers)[0]; if (h) openSlot(h.object.userData.i);
+  }
+  pts.delete(e.pointerId);
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
+
+// ---------- Edit frame panel ----------
+function openSlot(i) {
+  sel = i; const f = frames[i], file = f && (f.file || f.image), t = f && (f.type || 'image');
+  $('title').textContent = slotName(i);
+  $('prev').innerHTML = !f ? 'Empty frame' : t === 'video' ? `<video src="/uploads/${file}" controls muted playsinline></video>` : t === 'note' ? '<div class="note"></div>' : `<img src="/uploads/${file}" alt="">`;
+  if (t === 'note') $('prev').firstChild.textContent = f.text;
+  $('text').value = t === 'note' ? f.text : ''; $('cap').value = f ? f.caption : ''; $('file').value = '';
+  $('rm').hidden = !f; $('panel').hidden = false; paint();
+}
+$('close').onclick = () => { sel = null; $('panel').hidden = true; paint(); };
+$('save').onclick = async () => {
+  const fd = new FormData(); fd.append('slot', sel); fd.append('caption', $('cap').value); fd.append('text', $('text').value);
+  if ($('file').files[0]) fd.append('photo', $('file').files[0]);
+  $('save').disabled = true; $('save').textContent = 'Uploading…';
+  const r = await api('/api/admin/frame', { method: 'POST', body: fd });
+  $('save').disabled = false; $('save').textContent = 'Save';
+  if (r.ok) { say('Saved'); await reload(); openSlot(sel); } else say((await r.json()).error || 'Could not save');
+};
+$('rm').onclick = async () => { if (!confirm('Remove this from the frame?')) return; await api('/api/admin/frame/' + sel, { method: 'DELETE' }); say('Removed'); await reload(); openSlot(sel); };
+$('kick').onclick = async () => { if (!confirm('Remove all visitors from the museum?')) return; await api('/api/admin/kick', { method: 'POST' }); say('All visitors removed'); };
+$('out').onclick = () => { sessionStorage.removeItem('adminToken'); location.href = '/'; };
+
+// ---------- Change Password Modal ----------
+$('btnPw').onclick = () => { $('pwErr').textContent = ''; $('curPw').value = $('newPw').value = $('cfmPw').value = ''; $('pwBack').hidden = false; $('curPw').focus(); };
+$('cancelPw').onclick = () => { $('pwBack').hidden = true; };
+$('pwModal').onsubmit = async (e) => {
+  e.preventDefault();
+  const cur = $('curPw').value, np = $('newPw').value, cp = $('cfmPw').value;
+  if (np !== cp) { $('pwErr').textContent = 'New passwords do not match.'; return; }
+  $('savePw').disabled = true;
+  const r = await api('/api/admin/password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword: cur, newPassword: np })
+  });
+  $('savePw').disabled = false;
+  if (r.ok) { $('pwBack').hidden = true; say('Password updated'); }
+  else { $('pwErr').textContent = (await r.json()).error || 'Failed to update password'; }
+};
+
+// ---------- Live Visitors + Remove Individual Player + Live POV ----------
+const others = {};
+let handPair = null;
+
+function renderVisitors() {
+  const list = $('visitorList');
+  list.innerHTML = '';
+  const entries = Object.entries(others);
+  if (!entries.length) {
+    const s = document.createElement('span');
+    s.textContent = 'No visitors inside';
+    list.appendChild(s);
+    return;
+  }
+  entries.forEach(([id, o]) => {
+    const chip = document.createElement('span');
+    chip.className = 'vchip';
+    const povBtn = document.createElement('button');
+    povBtn.className = 'alt povbtn' + (povId === id ? ' active' : '');
+    povBtn.textContent = 'POV: ' + o.name;
+    povBtn.onclick = () => setViewMode(povId === id ? null : id);
+    const kickBtn = document.createElement('button');
+    kickBtn.className = 'danger';
+    kickBtn.title = 'Remove ' + o.name;
+    kickBtn.textContent = '✕';
+    kickBtn.onclick = async () => {
+      if (!confirm(`Remove ${o.name} from the museum?`)) return;
+      const r = await api('/api/admin/kick/' + encodeURIComponent(id), { method: 'POST' });
+      if (r.ok) say(`Removed ${o.name}`);
+    };
+    chip.append(povBtn, kickBtn);
+    list.appendChild(chip);
+  });
+}
+
+async function add(p) {
+  if (others[p.id]) return;
+  await bodiesReady;
+  if (others[p.id]) return;
+  const av = modelAvatar(p.gender, p.name) || makeAvatar(p.gender === 'f', p.name);
+  if (!av.parent) scene.add(av);
+  av.scale.setScalar(povId ? 1 : 2.2);
+  av.position.set(p.x, 0, p.z);
+  av.rotation.y = p.ry ?? Math.PI;
+  others[p.id] = { av, name: p.name, tx: p.x, tz: p.z, try: p.ry ?? Math.PI };
+  renderVisitors();
+}
+
+const anim = (av, sp, dt) => (av.mixer ? animateModel(av, sp, dt) : animate(av, sp, dt));
+const socket = io({ auth: { token } });
+
+socket.on('init', (d) => {
+  frames = d.frames;
+  handPair = d.handPair || null;
+  applyFrames(frames); paint();
+  Object.values(d.players).forEach(add);
+  renderVisitors();
+});
+socket.on('joined', add);
+socket.on('left', (id) => {
+  if (others[id]) { scene.remove(others[id].av); delete others[id]; }
+  if (povId === id) { setViewMode(null); say('Visitor left the museum'); }
+  else renderVisitors();
+});
+socket.on('move', (m) => { const o = others[m.id]; if (o) { o.tx = m.x; o.tz = m.z; o.try = m.ry; } });
+socket.on('frames', (f) => { frames = f; applyFrames(f); paint(); });
+socket.on('hand', ({ pair }) => { handPair = pair || null; });
+socket.on('rose', ({ from }) => {
+  Object.entries(others).forEach(([id, o]) => {
+    if (o.av.rig) { o.av.rig.roseRole = id === from ? 'giver' : 'receiver'; o.av.rig.roseTimer = 7.5; }
+  });
+});
+socket.on('hug', () => { Object.values(others).forEach((o) => { if (o.av.rig) o.av.rig.hugTimer = 4.5; }); });
+socket.on('cancelPose', ({ from }) => {
+  Object.entries(others).forEach(([id, o]) => {
+    if (o.av.rig) {
+      o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
+      if (id === from) { o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; }
+    }
+  });
+});
+
+reload();
+
+const clock = new THREE.Clock();
+(function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.08);
+  const coords = [];
+  const entries = Object.entries(others);
+
+  for (const [id, o] of entries) {
+    const px = o.av.position.x, pz = o.av.position.z;
+    o.av.position.x += (o.tx - px) * Math.min(1, dt * 11);
+    o.av.position.z += (o.tz - pz) * Math.min(1, dt * 11);
+    let d = o.try - o.av.rotation.y;
+    o.av.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 11);
+    const sp = Math.hypot(o.av.position.x - px, o.av.position.z - pz) / Math.max(dt, 0.001);
+
+    const otherEntry = entries.find(([oid]) => oid !== id);
+    if (o.av.rig && otherEntry) {
+      const otherAv = otherEntry[1].av;
+      if (o.av.rig.hugTimer > 0) o.av.rig.hugTargetPos = otherAv.position.clone();
+      if (handPair && handPair.includes(id) && handPair.includes(otherEntry[0])) {
+        const dx = otherAv.position.x - o.av.position.x, dz = otherAv.position.z - o.av.position.z;
+        const rightX = -Math.cos(o.av.rotation.y), rightZ = Math.sin(o.av.rotation.y);
+        o.av.rig.handSide = (dx * rightX + dz * rightZ) >= 0 ? 1 : -1;
+        o.av.rig.handHoldBlend = Math.min(1, o.av.rig.handHoldBlend + dt * 5);
+        const fx = Math.sin(o.av.rotation.y), fz = Math.cos(o.av.rotation.y);
+        o.av.rig.handTargetWorld = new THREE.Vector3(
+          (o.av.position.x + otherAv.position.x) / 2 + fx * 0.08,
+          0.90,
+          (o.av.position.z + otherAv.position.z) / 2 + fz * 0.08
+        );
+      } else {
+        o.av.rig.handHoldBlend = Math.max(0, o.av.rig.handHoldBlend - dt * 5);
+      }
+    }
+    anim(o.av, sp > 0.4 ? Math.min(sp, 4.8) : 0, dt);
+    coords.push({ x: o.av.position.x, z: o.av.position.z });
+  }
+
+  if (povId && others[povId]) {
+    const target = others[povId].av;
+    const room = getRoomAt(target.position.x, target.position.z);
+    updateMuseum(dt, coords, room);
+    const yaw = target.rotation.y + Math.PI + povYawOff;
+    const idealX = target.position.x + Math.sin(yaw) * Math.cos(povPitch) * povDist;
+    const idealZ = target.position.z + Math.cos(yaw) * Math.cos(povPitch) * povDist;
+    const [camX, camZ] = clampCamera(target.position.x, target.position.z, idealX, idealZ);
+    povCam.position.set(camX, 1.55 + Math.sin(povPitch) * povDist, camZ);
+    povCam.lookAt(target.position.x, 1.38, target.position.z);
+    renderer.render(scene, povCam);
+  } else {
+    updateMuseum(dt, coords, 0);
+    renderer.render(scene, orthoCam);
+  }
+})();
+</script>
+</body>
+</html>
