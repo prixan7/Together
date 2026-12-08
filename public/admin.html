@@ -325,15 +325,28 @@ socket.on('frames', (f) => { frames = f; applyFrames(f); paint(); });
 socket.on('hand', ({ pair }) => { handPair = pair || null; });
 socket.on('rose', ({ from }) => {
   Object.entries(others).forEach(([id, o]) => {
-    if (o.av.rig) { o.av.rig.roseRole = id === from ? 'giver' : 'receiver'; o.av.rig.roseTimer = 7.5; }
+    if (o.av.rig) {
+      o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
+      o.av.rig.roseRole = id === from ? 'giver' : 'none';
+      o.av.rig.roseTimer = id === from ? 7.5 : 0;
+      if (id !== from) { o.av.rig.roseKneelBlend = 0; if (o.av.rig.rose) o.av.rig.rose.visible = false; }
+    }
   });
 });
-socket.on('hug', () => { Object.values(others).forEach((o) => { if (o.av.rig) o.av.rig.hugTimer = 4.5; }); });
+socket.on('hug', () => {
+  Object.values(others).forEach((o) => {
+    if (o.av.rig) {
+      o.av.rig.roseTimer = 0; o.av.rig.roseRole = 'none'; o.av.rig.roseKneelBlend = 0;
+      if (o.av.rig.rose) o.av.rig.rose.visible = false;
+      o.av.rig.hugTimer = 5.5;
+    }
+  });
+});
 socket.on('cancelPose', ({ from }) => {
   Object.entries(others).forEach(([id, o]) => {
     if (o.av.rig) {
       o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
-      if (id === from) { o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; }
+      if (id === from) { o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; o.av.rig.roseRole = 'none'; }
     }
   });
 });

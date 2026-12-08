@@ -531,6 +531,41 @@ export function buildMuseum(scene) {
     return addStatic(g);
   }
 
+  // ---------- Curved Bend Architectural Ribs & Brass Wall Sconces ----------
+  function decorateBend(cx, cz, aStart, aEnd, trimM = creamTrim) {
+    // Curved floor baseboards & crown strips
+    buildCurvedWall(cx, cz, 7.8, 0.08, aStart, aEnd, 0.22, trimM, 18);
+    buildCurvedWall(cx, cz, 12.2, 0.08, aStart, aEnd, 0.22, trimM, 18);
+    // Overhead curved gallery arch ribs + outer-wall brass sconces
+    for (let i = 1; i <= 3; i++) {
+      const a = aStart + (aEnd - aStart) * (i / 4);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      // Arch rib spanning inner (7.6) to outer (12.4) wall at y = 6.6
+      const rx = cx + 10 * ca, rz = cz + 10 * sa;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.28, 0.24), trimM);
+      rib.position.set(rx, 6.62, rz);
+      rib.rotation.y = -a;
+      addStatic(rib);
+      // Brass wall sconce on outer curved wall (r = 12.15)
+      const sx = cx + 12.15 * ca, sz = cz + 12.15 * sa;
+      const sg = new THREE.Group();
+      sg.position.set(sx, 2.75, sz);
+      sg.rotation.y = -a + Math.PI / 2;
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12), goldMat);
+      plate.rotation.x = Math.PI / 2;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.2), goldMat);
+      arm.position.set(0, -0.04, 0.1);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.22, 12), warmGlowMat);
+      shade.position.set(0, 0.08, 0.18);
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({
+        map: glowTex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      halo.position.set(0, 0.15, 0.02);
+      sg.add(plate, arm, shade, halo);
+      addStatic(sg);
+    }
+  }
+
   // ---------- HALL 0: Sunlit Limestone Atrium (Ref 5) ----------
   const rooms = [
     { n: R[0], cx: 0, cz: 0 },
@@ -545,6 +580,9 @@ export function buildMuseum(scene) {
   }));
   fl0.rotation.x = -Math.PI / 2; fl0.position.set(0, 0, 0); addStatic(fl0);
   B(18.6, 0.3, 18.6, 0, 8.65, 0, whiteGallery);
+  // Coffered ceiling beams
+  [-4.5, 0, 4.5].forEach((z) => B(18.2, 0.35, 0.42, 0, 8.35, z, creamTrim));
+  [-4.5, 4.5].forEach((x) => B(0.42, 0.35, 18.2, x, 8.35, 0, creamTrim));
   [-3.2, 2.8].forEach((z) => {
     const beam = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.1), new THREE.MeshBasicMaterial({ color: 0xfff3d8, transparent: true, opacity: 0.12, depthWrite: false }));
     beam.rotation.x = -Math.PI / 2; beam.rotation.z = 0.2; beam.position.set(1.2, 0.015, z);
@@ -558,12 +596,18 @@ export function buildMuseum(scene) {
   wallTrim(-8.9, 0, 18, Math.PI / 2);
   wallTrim(8.9, 0, 18, -Math.PI / 2);
   wallTrim(0, 8.9, 18, 0);
+  // Architectural wall pilasters framing bays
+  [-1, 1].forEach((s) => [-7.2, -1.0, 1.0, 7.2].forEach((z) => B(0.22, 8.3, 0.32, s * 8.85, 4.15, z, creamTrim)));
 
-  // Tall arched honey-oak clerestory windows with arches & mullions (Ref 5)
+  // Tall arched honey-oak clerestory windows with arches, sills & mullions (Ref 5)
   [-1, 1].forEach((s) => {
     [-5.5, -2.5, 0.5, 3.5, 6.5].forEach((z) => {
       const win = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 1.3), warmOak);
       win.position.set(s * 8.9, 6.1, z); addStatic(win);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 1.45), creamTrim);
+      sill.position.set(s * 8.84, 5.0, z); addStatic(sill);
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 0.05), warmOak);
+      mullion.position.set(s * 8.84, 6.1, z); addStatic(mullion);
       const arch = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.08, 8, 16, Math.PI), warmOak);
       arch.rotation.y = Math.PI / 2; arch.position.set(s * 8.88, 7.18, z); addStatic(arch);
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.05), warmGlowMat);
@@ -580,8 +624,8 @@ export function buildMuseum(scene) {
   museumBench(0, 1.2, Math.PI / 2, 0x3a2820);
   oliveTreePlanter(-7.8, 7.8);
   oliveTreePlanter(7.8, 7.8);
-  trackLightRail(-4.5, 0, 15, 0, 8.1);
-  trackLightRail(4.5, 0, 15, 0, 8.1);
+  trackLightRail(-4.5, 0, 15, 0, 8.0);
+  trackLightRail(4.5, 0, 15, 0, 8.0);
 
   // ---------- CURVED BEND 0 -> 1: North -> East ----------
   const bendFloor0 = new THREE.MeshStandardMaterial({
@@ -591,6 +635,7 @@ export function buildMuseum(scene) {
   buildRingFloor(10, -9, 7.5, 12.5, Math.PI, Math.PI * 1.5, 6.8, whiteGallery, true);
   buildCurvedWall(10, -9, 7.6, 0.35, Math.PI, Math.PI * 1.5, 6.8, whiteGallery);
   buildCurvedWall(10, -9, 12.4, 0.35, Math.PI, Math.PI * 1.5, 6.8, whiteGallery);
+  decorateBend(10, -9, Math.PI, Math.PI * 1.5, creamTrim);
 
   // ---------- HALL 1: Sculpted Light Pavilion (Ref 2) ----------
   const fl1 = new THREE.Mesh(new THREE.PlaneGeometry(22.4, 16.4), new THREE.MeshStandardMaterial({
@@ -605,6 +650,8 @@ export function buildMuseum(scene) {
   addPortalDoor(32, -19, Math.PI / 2, 'chrome-slide');
   wallTrim(21, -26.9, 22, 0, darkMetal, darkMetal, 8.0);
   wallTrim(21, -11.1, 22, 0, darkMetal, darkMetal, 8.0);
+  // Vertical glowing architectural light fins on outer gallery walls
+  [-26.85, -11.15].forEach((z) => [12.5, 21, 29.5].forEach((x) => B(0.12, 6.8, 0.08, x, 3.6, z, coveLedMat)));
 
   const podProfile = [
     new THREE.Vector2(2.35, 0.0), new THREE.Vector2(1.85, 0.55), new THREE.Vector2(1.65, 1.5),
@@ -619,6 +666,8 @@ export function buildMuseum(scene) {
   [14.5, 18.8, 23.2, 27.5].forEach((x) => {
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.22, 22), coveLedMat);
     disc.position.set(x, 7.2, -19); addStatic(disc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.05, 8, 24), darkMetal);
+    rim.rotation.x = Math.PI / 2; rim.position.set(x, 7.1, -19); addStatic(rim);
   });
   museumBench(21, -19, 0, 0x202226);
   trackLightRail(21, -19, 18, Math.PI / 2, 7.6);
@@ -628,6 +677,7 @@ export function buildMuseum(scene) {
   buildRingFloor(32, -29, 7.5, 12.5, 0, Math.PI / 2, 6.8, whiteGallery, true);
   buildCurvedWall(32, -29, 7.6, 0.35, 0, Math.PI / 2, 6.8, whiteGallery);
   buildCurvedWall(32, -29, 12.4, 0.35, 0, Math.PI / 2, 6.8, whiteGallery);
+  decorateBend(32, -29, 0, Math.PI / 2, darkMetal);
 
   // ---------- HALL 2: Terracotta Sky Vault (Ref 3) ----------
   const terraMat = wallMat(0xb14326);
@@ -646,6 +696,8 @@ export function buildMuseum(scene) {
 
   const skyPanel = new THREE.Mesh(new THREE.PlaneGeometry(14, 20), new THREE.MeshBasicMaterial({ map: skyFoliageTex }));
   skyPanel.rotation.x = Math.PI / 2; skyPanel.position.set(42, 8.6, -40); addStatic(skyPanel);
+  // Skylight longitudinal mullions + curved organic ribs
+  [-4, 0, 4].forEach((ox) => B(0.14, 0.14, 20, 42 + ox, 8.48, -40, darkWalnut));
   for (let z = -49; z <= -31; z += 3.6) {
     const rib = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.26, 8, 22, Math.PI), darkWalnut);
     rib.position.set(42, 5.2, z); rib.scale.set(1.0, 0.38, 1.0);
@@ -653,6 +705,15 @@ export function buildMuseum(scene) {
   }
   B(1.0, 0.45, 16, 50.4, 0.55, -40, warmOak);
   B(1.0, 0.45, 16, 33.6, 0.55, -40, warmOak);
+  // Illuminated cove strips & ceramic vases along display ledges
+  B(0.1, 0.05, 15.8, 50.0, 0.8, -40, coveLedMat);
+  B(0.1, 0.05, 15.8, 34.0, 0.8, -40, coveLedMat);
+  [-37.2, -42.8].forEach((vz) => {
+    const v1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.48, 14), creamTrim);
+    v1.position.set(50.35, 1.02, vz); addStatic(v1);
+    const v2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.42, 14), mat(0xc79e47, 0.3, 0.6));
+    v2.position.set(33.65, 0.99, vz); addStatic(v2);
+  });
   sculpturePedestal(42, -40, 'orb');
   oliveTreePlanter(34.5, -30.6);
   oliveTreePlanter(49.5, -30.6);
@@ -663,6 +724,7 @@ export function buildMuseum(scene) {
   buildRingFloor(32, -51, 7.5, 12.5, -Math.PI / 2, 0, 6.8, sapWall, true);
   buildCurvedWall(32, -51, 7.6, 0.35, -Math.PI / 2, 0, 6.8, sapWall);
   buildCurvedWall(32, -51, 12.4, 0.35, -Math.PI / 2, 0, 6.8, sapWall);
+  decorateBend(32, -51, -Math.PI / 2, 0, goldMat);
 
   // ---------- HALL 3: Sapphire Dome Rotunda ----------
   const fl3 = new THREE.Mesh(new THREE.CircleGeometry(11.3, 44), new THREE.MeshStandardMaterial({
@@ -674,9 +736,14 @@ export function buildMuseum(scene) {
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     if (Math.abs(Math.sin(a)) < 0.28) continue;
+    const px = 21 + Math.cos(a) * 10.75, pz = -61 + Math.sin(a) * 10.75;
     const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 7.5, 12), goldMat);
-    pil.position.set(21 + Math.cos(a) * 10.75, 3.75, -61 + Math.sin(a) * 10.75);
-    addStatic(pil);
+    pil.position.set(px, 3.75, pz); addStatic(pil);
+    // Radial coffered dome rib rising up to the oculus
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(10.8, 0.12, 6, 16, Math.PI * 0.34), goldMat);
+    rib.position.set(21, 7.2, -61);
+    rib.rotation.y = -a;
+    addStatic(rib);
   }
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(11.2, 32, 16, 0, Math.PI * 2, 0.28, Math.PI * 0.42),
@@ -685,6 +752,8 @@ export function buildMuseum(scene) {
   dome.scale.set(1, 0.45, 1); dome.position.set(21, 7.2, -61); addStatic(dome);
   const oculus = new THREE.Mesh(new THREE.CircleGeometry(2.6, 28), coveLedMat);
   oculus.rotation.x = Math.PI / 2; oculus.position.set(21, 11.6, -61); addStatic(oculus);
+  const oculusRing = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.12, 8, 28), goldMat);
+  oculusRing.rotation.x = Math.PI / 2; oculusRing.position.set(21, 11.52, -61); addStatic(oculusRing);
   const benchBase = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 0.42, 28), creamTrim);
   benchBase.position.set(21, 0.21, -61); addStatic(benchBase);
   const benchPad = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 0.14, 28), mat(0x7c243a, 0.78));
@@ -697,6 +766,7 @@ export function buildMuseum(scene) {
   buildRingFloor(10, -71, 7.5, 12.5, Math.PI / 2, Math.PI, 6.8, roseWall, true);
   buildCurvedWall(10, -71, 7.6, 0.35, Math.PI / 2, Math.PI, 6.8, roseWall);
   buildCurvedWall(10, -71, 12.4, 0.35, Math.PI / 2, Math.PI, 6.8, roseWall);
+  decorateBend(10, -71, Math.PI / 2, Math.PI, goldMat);
 
   // ---------- HALL 4: Rose & Gold Grand Apse ----------
   const fl4Mat = new THREE.MeshStandardMaterial({
@@ -706,6 +776,13 @@ export function buildMuseum(scene) {
   fl4.rotation.x = -Math.PI / 2; fl4.position.set(0, 0, -77.5); addStatic(fl4);
   const apseFl = new THREE.Mesh(new THREE.CircleGeometry(9.2, 32, Math.PI, Math.PI), fl4Mat);
   apseFl.rotation.x = -Math.PI / 2; apseFl.position.set(0, 0.004, -84); addStatic(apseFl);
+  // Royal crimson-velvet runner carpet leading to the rose-heart centerpiece
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 13.5), mat(0x6b1a30, 0.92));
+  runner.rotation.x = -Math.PI / 2; runner.position.set(0, 0.014, -78.2); addStatic(runner);
+  [-1.32, 1.32].forEach((x) => {
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 13.5), goldMat);
+    edge.rotation.x = -Math.PI / 2; edge.position.set(x, 0.016, -78.2); addStatic(edge);
+  });
   B(18.6, 0.3, 24, 0, 8.4, -82, roseWall);
   wallWithDoor(0, -71, 18.4, 8.2, 4.4, 4.4, 0, roseWall);
   B(0.35, 8.2, 13.4, -9.1, 4.1, -77.5, roseWall);
@@ -716,12 +793,22 @@ export function buildMuseum(scene) {
   [-6.8, 6.8].forEach((x) => [-75, -81].forEach((z) => {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 8.1, 16), goldMat);
     col.position.set(x, 4.05, z); addStatic(col);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.26, 0.25, 16), goldMat);
+    cap.position.set(x, 8.0, z); addStatic(cap);
   }));
   const halo1 = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.08, 8, 32), coveLedMat);
   halo1.rotation.x = Math.PI / 2; halo1.position.set(0, 6.8, -81); addStatic(halo1);
   const halo2 = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.06, 8, 28), goldMat);
   halo2.rotation.x = Math.PI / 2; halo2.position.set(0, 6.3, -81); addStatic(halo2);
   sculpturePedestal(0, -86.5, 'heart');
+  // Scattered romantic 3D rose petals around the heart sculpture plinth
+  const petalMat = mat(0xc81c3e, 0.6);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r = 0.88 + (i % 3) * 0.28;
+    const pt = new THREE.Mesh(new THREE.CircleGeometry(0.06, 6), petalMat);
+    pt.rotation.x = -Math.PI / 2; pt.position.set(Math.cos(a) * r, 0.02, -86.5 + Math.sin(a) * r);
+    addStatic(pt);
+  }
   velvetStanchion(-1.2, -85.2, 1.2, -85.2);
   museumBench(0, -78, Math.PI / 2, 0x5b182d);
   oliveTreePlanter(-7.4, -72.5);

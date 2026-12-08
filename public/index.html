@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Our Memory Museum</title>
 <style>
   [hidden]{display:none!important}
@@ -51,11 +54,25 @@
   .k-right{grid-column:3;grid-row:2}
 
   #help{position:fixed;bottom:12px;left:14px;font-size:12px;opacity:.65;pointer-events:none;text-shadow:0 1px 4px #000}
+  #rotateHint{display:none;position:fixed;bottom:188px;left:50%;transform:translateX(-50%);z-index:5;padding:8px 14px;border-radius:18px;background:rgba(18,15,20,.88);border:1px solid #b8923e;color:#f3e9dc;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
   @media (pointer:coarse),(max-width:860px){
     #help{display:none}
     #cap{bottom:192px}
-    #loveBar{bottom:20px;right:12px;max-width:calc(100vw - 200px)}
-    .lbtn{padding:9px 12px;font-size:13px}
+    #loveBar{bottom:16px;right:12px;max-width:calc(100vw - 190px)}
+    .lbtn{padding:8px 11px;font-size:13px}
+  }
+  @media (pointer:coarse) and (orientation:portrait){
+    #rotateHint{display:block}
+  }
+  @media (max-height:540px){
+    #dpad{bottom:10px;left:12px;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px}
+    .kbtn{font-size:17px;border-radius:11px}
+    #loveBar{bottom:10px;right:10px;gap:6px}
+    .lbtn{padding:7px 10px;font-size:12px}
+    #hud{top:8px;left:10px;padding:4px 10px;font-size:12px}
+    #topBtns{top:8px;right:10px;gap:5px}
+    .pill{padding:5px 9px;font-size:12px}
+    #cap{bottom:64px;font-size:14px;padding:7px 14px}
   }
   #msg{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0e0c10;font-size:20px}
   #msg.hide{display:none}
@@ -98,10 +115,12 @@
 <div id="topBtns">
   <button class="pill" id="zOut" title="Zoom out">－</button>
   <button class="pill" id="zIn" title="Zoom in">＋</button>
+  <button class="pill" id="fsBtn" title="Fullscreen">⛶</button>
   <button class="pill" id="kToggle">Keys</button>
   <button class="pill" id="snd">Sound on</button>
   <button class="pill" id="leaveBtn" hidden>Leave</button>
 </div>
+<button id="rotateHint" hidden>Rotate horizontal · Tap for Fullscreen ⛶</button>
 
 <div id="dpad" class="off">
   <button class="kbtn k-up" data-k="up" aria-label="Forward">▲</button>
@@ -280,9 +299,32 @@ $('bPlayer').onclick = () => show('pGender');
 $('bAdmin').onclick = () => { show('pAdmin'); $('aid').focus(); };
 document.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { gender = b.dataset.g; show('pName'); $('name').focus(); }; });
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => show(b.dataset.back); });
+async function enterLandscapeFullscreen() {
+  try {
+    const el = document.documentElement;
+    if (!document.fullscreenElement) {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch {}
+}
+$('fsBtn').onclick = async (e) => {
+  e.stopPropagation();
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch {}
+  } else {
+    await enterLandscapeFullscreen();
+  }
+};
+$('rotateHint').onclick = (e) => { e.stopPropagation(); enterLandscapeFullscreen(); };
+
 $('pName').onsubmit = (e) => {
   e.preventDefault(); const n = $('name').value.trim();
   if (!n) { $('nameErr').textContent = 'Enter a name to continue.'; return; }
+  if (isTouchDevice) enterLandscapeFullscreen();
   start(n, gender);
 };
 $('pAdmin').onsubmit = async (e) => {
@@ -366,6 +408,7 @@ async function start(name, g, saved = null) {
       $('msg').classList.add('hide');
       $('loveBar').hidden = false;
       $('leaveBtn').hidden = false;
+      $('rotateHint').hidden = false;
       saveSession();
       if (!loopRunning) loop();
     } catch (e) { msg('Error: ' + e.message); console.error(e); }
@@ -400,10 +443,13 @@ async function start(name, g, saved = null) {
   socket.on('rose', ({ from, name: senderName }) => {
     chime([523.25, 659.25, 783.99, 1046.5]);
     const partner = Object.values(others)[0];
+    // Cancel any active hug first
+    if (mine.rig) { mine.rig.hugTimer = 0; mine.rig.hugBlend = 0; }
+    if (partner && partner.av.rig) { partner.av.rig.hugTimer = 0; partner.av.rig.hugBlend = 0; }
     if (from === myId) {
       if (partner) {
         me.ry = Math.atan2(partner.av.position.x - me.x, partner.av.position.z - me.z);
-        if (partner.av.rig) { partner.av.rig.roseRole = 'receiver'; partner.av.rig.roseTimer = 7.5; }
+        if (partner.av.rig) { partner.av.rig.roseRole = 'none'; partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; }
       }
       if (mine.rig) { mine.rig.roseRole = 'giver'; mine.rig.roseTimer = 7.5; }
       spawnParticles(me.x, 1.15, me.z, 'petal', 16);
@@ -411,7 +457,7 @@ async function start(name, g, saved = null) {
     } else {
       const o = others[from];
       if (o && o.av.rig) { o.av.rig.roseRole = 'giver'; o.av.rig.roseTimer = 7.5; }
-      if (mine.rig) { mine.rig.roseRole = 'receiver'; mine.rig.roseTimer = 7.5; }
+      if (mine.rig) { mine.rig.roseRole = 'none'; mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; }
       if (o) me.ry = Math.atan2(o.av.position.x - me.x, o.av.position.z - me.z);
       spawnParticles(me.x, 1.35, me.z, 'petal', 18);
       showLoveToast(`🌹 ${senderName} knelt & gave you a rose!`);
@@ -420,15 +466,26 @@ async function start(name, g, saved = null) {
   socket.on('hug', ({ from, name: senderName }) => {
     chime([392, 493.88, 587.33, 783.99]);
     const partner = Object.values(others)[0];
-    if (mine.rig) mine.rig.hugTimer = 4.5;
-    if (partner && partner.av.rig) partner.av.rig.hugTimer = 4.5;
+    // Immediately clear any kneeling/rose pose so rose disappears cleanly into hug
+    if (mine.rig) {
+      mine.rig.roseTimer = 0; mine.rig.roseRole = 'none'; mine.rig.roseKneelBlend = 0;
+      if (mine.rig.rose) mine.rig.rose.visible = false;
+      mine.rig.hugTimer = 5.5;
+      if (partner && partner.av.rig) mine.rig.hugPartnerH = partner.av.rig.targetH;
+    }
+    if (partner && partner.av.rig) {
+      partner.av.rig.roseTimer = 0; partner.av.rig.roseRole = 'none'; partner.av.rig.roseKneelBlend = 0;
+      if (partner.av.rig.rose) partner.av.rig.rose.visible = false;
+      partner.av.rig.hugTimer = 5.5;
+      if (mine.rig) partner.av.rig.hugPartnerH = mine.rig.targetH;
+    }
     if (partner) {
       const mx = (me.x + partner.av.position.x) / 2, mz = (me.z + partner.av.position.z) / 2;
       const dx = partner.av.position.x - me.x, dz = partner.av.position.z - me.z;
       const d = Math.hypot(dx, dz);
       if (d > 0.05 && d < 5.0) {
         const nx = dx / d, nz = dz / d;
-        const [gx, gz] = clampWalk(me.x, me.z, mx - nx * 0.21, mz - nz * 0.21);
+        const [gx, gz] = clampWalk(me.x, me.z, mx - nx * 0.20, mz - nz * 0.20);
         me.x = gx; me.z = gz;
         me.ry = Math.atan2(nx, nz);
       }
@@ -447,12 +504,12 @@ async function start(name, g, saved = null) {
   socket.on('cancelPose', ({ from }) => {
     if (mine && mine.rig) {
       mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
-      if (from === myId) { mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; }
+      if (from === myId) { mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none'; }
     }
     const partner = Object.values(others)[0];
     if (partner && partner.av.rig) {
       partner.av.rig.hugTimer = 0; partner.av.rig.hugBlend = 0;
-      if (from !== myId) { partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; }
+      if (from !== myId) { partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; partner.av.rig.roseRole = 'none'; }
     }
   });
 }
@@ -502,9 +559,10 @@ document.querySelectorAll('.kbtn').forEach((btn) => {
     touchKeys[k] = on;
     btn.classList.toggle('on', on);
   };
-  btn.addEventListener('pointerdown', (e) => { btn.setPointerCapture(e.pointerId); setK(true, e); });
+  btn.addEventListener('pointerdown', (e) => { try { btn.setPointerCapture(e.pointerId); } catch {} setK(true, e); });
   btn.addEventListener('pointerup', (e) => setK(false, e));
   btn.addEventListener('pointercancel', (e) => setK(false, e));
+  btn.addEventListener('touchcancel', (e) => setK(false, e));
   btn.addEventListener('lostpointercapture', () => setK(false));
 });
 
@@ -562,9 +620,10 @@ function loop() {
 
   if (len > 0.05) {
     // Moving immediately exits hug or kneeling-rose pose so players are never locked!
-    if (mine.rig && (mine.rig.hugTimer > 0.05 || (mine.rig.roseTimer > 0.05 && mine.rig.roseRole === 'giver'))) {
+    if (mine.rig && (mine.rig.hugTimer > 0 || mine.rig.hugBlend > 0 || mine.rig.roseTimer > 0 || mine.rig.roseKneelBlend > 0)) {
       mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
-      mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0;
+      mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none';
+      if (mine.rig.rose) mine.rig.rose.visible = false;
       const p0 = Object.values(others)[0];
       if (p0 && p0.av.rig) { p0.av.rig.hugTimer = 0; p0.av.rig.hugBlend = 0; }
       socket.emit('cancelPose');

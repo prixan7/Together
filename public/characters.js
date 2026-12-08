@@ -240,17 +240,27 @@ export function modelAvatar(gender, name) {
 
   const headMesh = o.getObjectByName('Wolf3D_Head') || o.getObjectByName('Wolf3D_Avatar');
   const blinkIdx = headMesh?.morphTargetDictionary?.eyesClosed ?? -1;
+  const smileIdx = headMesh?.morphTargetDictionary?.mouthSmileLeft ?? -1;
+  const smileRIdx = headMesh?.morphTargetDictionary?.mouthSmileRight ?? -1;
+
+  const fingerBones = [];
+  o.traverse((n) => {
+    if (n.isBone && /(Left|Right)Hand(Index|Middle|Ring|Pinky)[12]/.test(n.name)) fingerBones.push(n);
+  });
 
   g.rig = {
     modelRoot: o,
+    gender,
     targetH,
     rose,
     roseTimer: 0,
-    roseRole: 'giver', // 'giver' (kneels down!) or 'receiver'
+    roseRole: 'none', // 'giver' (kneels down!) or 'none'
     roseKneelBlend: 0,
     hugTimer: 0,
     hugBlend: 0,
+    hugPhase: Math.random() * 4,
     hugTargetPos: null,
+    hugPartnerH: 1.72,
     handHoldBlend: 0,
     handSide: 0,
     handTargetWorld: null,
@@ -258,7 +268,11 @@ export function modelAvatar(gender, name) {
     hips: o.getObjectByName('Hips'),
     spine: o.getObjectByName('Spine'),
     spine1: o.getObjectByName('Spine1'),
+    spine2: o.getObjectByName('Spine2'),
+    neck: o.getObjectByName('Neck'),
     head: o.getObjectByName('Head'),
+    leftShoulder: o.getObjectByName('LeftShoulder'),
+    rightShoulder: o.getObjectByName('RightShoulder'),
     leftArm: o.getObjectByName('LeftArm'),
     leftFore: o.getObjectByName('LeftForeArm'),
     leftHand: o.getObjectByName('LeftHand'),
@@ -271,8 +285,11 @@ export function modelAvatar(gender, name) {
     rightUpLeg: o.getObjectByName('RightUpLeg'),
     rightLeg: o.getObjectByName('RightLeg'),
     rightFoot: o.getObjectByName('RightFoot'),
+    fingerBones,
     headMesh,
-    blinkIdx
+    blinkIdx,
+    smileIdx,
+    smileRIdx
   };
   return g;
 }
@@ -285,12 +302,12 @@ const _pole = new THREE.Vector3();
 
 export function animateModel(g, speed, dt) {
   const r = g.rig;
-  const mv = speed > 0.35 && !(r && r.roseKneelBlend > 0.15) && !(r && r.hugBlend > 0.15);
+  const mv = speed > 0.25;
   if (mv !== g.moving) {
     g.moving = mv;
     if (mv) {
-      if (g.walk) { g.walk.paused = false; g.walk.reset().fadeIn(0.2).play(); }
-      if (g.idle) g.idle.fadeOut(0.2);
+      if (g.walk) { g.walk.paused = false; g.walk.reset().fadeIn(0.16).play(); }
+      if (g.idle) g.idle.fadeOut(0.16);
     } else if (g.idle) {
       g.idle.reset().fadeIn(0.2).play();
       if (g.walk) g.walk.fadeOut(0.2);
@@ -300,11 +317,16 @@ export function animateModel(g, speed, dt) {
   g.mixer.update(dt);
   if (!r) return;
 
-  // Natural eye blinking
+  // Natural eye blinking + gentle smile
   if (r.headMesh && r.blinkIdx >= 0 && r.headMesh.morphTargetInfluences) {
     r.blinkTimer -= dt;
     if (r.blinkTimer <= 0) r.blinkTimer = 2.6 + Math.random() * 3.2;
-    r.headMesh.morphTargetInfluences[r.blinkIdx] = r.blinkTimer < 0.14 ? Math.sin((r.blinkTimer / 0.14) * Math.PI) : 0;
+    const blinkVal = r.blinkTimer < 0.14 ? Math.sin((r.blinkTimer / 0.14) * Math.PI) : 0;
+    const hugClose = r.hugBlend > 0.25 ? Math.min(0.92, r.hugBlend * 0.92) : 0;
+    r.headMesh.morphTargetInfluences[r.blinkIdx] = Math.max(blinkVal, hugClose);
+    const sm = r.hugBlend > 0.1 || r.roseTimer > 0 ? 0.35 : 0.08;
+    if (r.smileIdx >= 0) r.headMesh.morphTargetInfluences[r.smileIdx] = sm;
+    if (r.smileRIdx >= 0) r.headMesh.morphTargetInfluences[r.smileRIdx] = sm;
   }
 
   // Character world orientation basis
@@ -313,17 +335,17 @@ export function animateModel(g, speed, dt) {
   _right.set(-Math.cos(ry), 0, Math.sin(ry));
   g.updateMatrixWorld(true);
 
-  // 1) Kneel Down & Give Rose Pose
+  // 1) Giver-Only Kneel Down & Give Rose Pose (never duplicates on receiver!)
   if (r.roseTimer > 0) r.roseTimer = Math.max(0, r.roseTimer - dt);
-  const wantKneel = r.roseTimer > 0.4 && r.roseRole === 'giver' ? 1 : 0;
-  r.roseKneelBlend += (wantKneel - r.roseKneelBlend) * Math.min(1, dt * 6);
+  const wantKneel = r.roseTimer > 0.25 && r.roseRole === 'giver' ? 1 : 0;
+  if (r.roseTimer <= 0.01) r.roseKneelBlend = 0;
+  else r.roseKneelBlend += (wantKneel - r.roseKneelBlend) * Math.min(1, dt * 7);
   const kb = r.roseKneelBlend;
 
-  if (r.roseTimer > 0) {
+  if (r.roseTimer > 0 && r.roseRole === 'giver') {
     r.rose.visible = true;
-    const rb = Math.min(1, r.roseTimer * 2, (7.5 - r.roseTimer + 0.6) * 2);
+    const rb = Math.min(1, r.roseTimer * 2.5, (7.5 - r.roseTimer + 0.5) * 2.5);
     if (kb > 0.02) {
-      // Drop smoothly onto right knee, left foot planted forward
       if (r.hips) r.hips.position.y -= 0.41 * kb;
       rotateBoneWorld(r.leftUpLeg, _right, 1.22 * kb);
       rotateBoneWorld(r.leftLeg, _right, -1.26 * kb);
@@ -332,49 +354,72 @@ export function animateModel(g, speed, dt) {
       rotateBoneWorld(r.rightLeg, _right, -1.42 * kb);
       rotateBoneWorld(r.spine, _right, -0.10 * kb);
       rotateBoneWorld(r.head, _right, 0.18 * kb);
-      // Extend right hand forward holding the rose upward
-      g.updateMatrixWorld(true);
-      _target.copy(g.position).addScaledVector(_fwd, 0.56).addScaledVector(_right, 0.12);
-      _target.y += r.targetH * 0.62;
-      _pole.copy(_fwd).multiplyScalar(-0.4).addScaledVector(_up, -0.6).addScaledVector(_right, 0.35).normalize();
-      solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, Math.min(1, rb));
-    } else {
-      // Receiver holds rose near heart softly
-      g.updateMatrixWorld(true);
-      _target.copy(g.position).addScaledVector(_fwd, 0.32).addScaledVector(_right, 0.04);
-      _target.y += r.targetH * 0.68;
-      _pole.copy(_fwd).multiplyScalar(-0.5).addScaledVector(_up, -0.4).addScaledVector(_right, 0.4).normalize();
-      solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, Math.min(1, rb));
     }
+    g.updateMatrixWorld(true);
+    _target.copy(g.position).addScaledVector(_fwd, 0.56).addScaledVector(_right, 0.12);
+    _target.y += r.targetH * (kb > 0.2 ? 0.62 : 0.78);
+    _pole.copy(_fwd).multiplyScalar(-0.4).addScaledVector(_up, -0.6).addScaledVector(_right, 0.35).normalize();
+    solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, Math.min(1, rb));
   } else {
     r.rose.visible = false;
   }
 
-  // 2) Real Two-Arm Hug / Embrace Pose
-  if (r.hugTimer > 0) r.hugTimer = Math.max(0, r.hugTimer - dt);
-  const wantHug = r.hugTimer > 0.35 ? 1 : 0;
-  r.hugBlend += (wantHug - r.hugBlend) * Math.min(1, dt * 6);
+  // 2) Natural Two-Arm Embrace Hug with Micro-Movements (sway, breath, back-pat, nuzzle)
+  if (r.hugTimer > 0) {
+    r.hugTimer = Math.max(0, r.hugTimer - dt);
+    r.hugPhase += dt * 2.2;
+  }
+  const wantHug = r.hugTimer > 0.2 ? 1 : 0;
+  if (r.hugTimer <= 0.01) r.hugBlend = 0;
+  else r.hugBlend += (wantHug - r.hugBlend) * Math.min(1, dt * 6);
   const hugB = r.hugBlend;
+
   if (hugB > 0.02) {
-    // Lean torso gently in & tilt head tenderly to the side
-    rotateBoneWorld(r.spine1, _right, 0.08 * hugB);
-    rotateBoneWorld(r.head, _fwd, 0.22 * hugB);
-    rotateBoneWorld(r.head, _up, 0.14 * hugB);
+    const sway = Math.sin(r.hugPhase) * 0.032 * hugB;
+    const breath = Math.sin(r.hugPhase * 1.45) * 0.024 * hugB;
+    const pat = Math.sin(r.hugPhase * 2.6) * 0.035 * hugB;
+    const taller = r.targetH >= (r.hugPartnerH || r.targetH);
+
+    // Subtle body sway, breathing chest motion & tender head nuzzle onto partner's shoulder
+    if (r.hips) r.hips.position.y -= 0.02 * hugB;
+    rotateBoneWorld(r.spine, _fwd, sway);
+    rotateBoneWorld(r.spine1, _right, (taller ? -0.07 : -0.11) + breath);
+    rotateBoneWorld(r.spine2, _right, -0.04 * hugB + breath);
+    rotateBoneWorld(r.neck, _fwd, 0.12 * hugB);
+    rotateBoneWorld(r.head, _fwd, 0.18 * hugB + sway * 0.6);
+    rotateBoneWorld(r.head, _up, 0.18 * hugB);
+    rotateBoneWorld(r.head, _right, (taller ? -0.12 : 0.10) * hugB);
+
+    // Relax shoulders slightly forward into the embrace
+    rotateBoneWorld(r.rightShoulder, _up, 0.08 * hugB);
+    rotateBoneWorld(r.leftShoulder, _up, -0.08 * hugB);
+
+    // Gentle finger curl so hands rest warmly on partner's back/shoulders
+    r.fingerBones.forEach((fb) => { fb.rotation.z += (fb.name.startsWith('Left') ? 0.38 : -0.38) * hugB; });
+
     g.updateMatrixWorld(true);
-    const pCenter = r.hugTargetPos || _vE.copy(g.position).addScaledVector(_fwd, 0.44);
-    // Right arm wraps around partner's left upper back
-    const rTarget = new THREE.Vector3().copy(pCenter).addScaledVector(_fwd, 0.18).addScaledVector(_right, -0.14);
-    rTarget.y = r.targetH * 0.74;
-    const rPole = new THREE.Vector3().copy(_right).multiplyScalar(0.8).addScaledVector(_up, -0.35).normalize();
+    const pCenter = r.hugTargetPos || _vE.copy(g.position).addScaledVector(_fwd, 0.40);
+    const wrapHigh = taller ? 0.64 : 0.78; // Shorter reaches up to shoulders, taller wraps waist/mid-back
+    const wrapLow = taller ? 0.58 : 0.72;
+
+    // Right arm wraps around partner's LEFT flank (+_right side) onto their back
+    const rTarget = new THREE.Vector3().copy(pCenter)
+      .addScaledVector(_fwd, 0.16 + pat * 0.45)
+      .addScaledVector(_right, 0.13);
+    rTarget.y = r.targetH * wrapHigh + pat * 0.35;
+    const rPole = new THREE.Vector3().copy(_right).multiplyScalar(0.88).addScaledVector(_fwd, -0.25).addScaledVector(_up, -0.28).normalize();
     solveArmIK(r.rightArm, r.rightFore, r.rightHand, rTarget, rPole, hugB);
-    // Left arm wraps around partner's right lower back / waist
-    const lTarget = new THREE.Vector3().copy(pCenter).addScaledVector(_fwd, 0.16).addScaledVector(_right, 0.16);
-    lTarget.y = r.targetH * 0.64;
-    const lPole = new THREE.Vector3().copy(_right).multiplyScalar(-0.8).addScaledVector(_up, -0.4).normalize();
+
+    // Left arm wraps around partner's RIGHT flank (-_right side) onto their back
+    const lTarget = new THREE.Vector3().copy(pCenter)
+      .addScaledVector(_fwd, 0.15)
+      .addScaledVector(_right, -0.13);
+    lTarget.y = r.targetH * wrapLow;
+    const lPole = new THREE.Vector3().copy(_right).multiplyScalar(-0.88).addScaledVector(_fwd, -0.25).addScaledVector(_up, -0.32).normalize();
     solveArmIK(r.leftArm, r.leftFore, r.leftHand, lTarget, lPole, hugB);
   }
 
-  // 3) Real Hand-Holding IK (clasps partner's hand at hip level, never sticks out awkwardly)
+  // 3) Real Hand-Holding IK (clasps partner's hand at hip level)
   if (r.handHoldBlend > 0.02 && r.handSide !== 0 && r.handTargetWorld && kb < 0.1 && hugB < 0.1) {
     _pole.copy(_fwd).multiplyScalar(-0.75).addScaledVector(_up, -0.25).addScaledVector(_right, r.handSide * 0.35).normalize();
     if (r.handSide < 0) {
