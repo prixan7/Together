@@ -299,12 +299,12 @@ export function buildMuseum(scene) {
   }
 
   // ---------- Curved Architecture Mesh Helpers ----------
-  function buildCurvedWall(cx, cz, r, thickness, aStart, aEnd, h, m, segs = 24) {
+  function buildCurvedWall(cx, cz, r, thickness, aStart, aEnd, h, m, segs = 24, y0 = 0) {
     const rIn = r - thickness / 2, rOut = r + thickness / 2;
     const pos = [], uvs = [], idx = [];
-    const pushQuad = (ax, az, bx, bz, y0, y1, u0, u1) => {
+    const pushQuad = (ax, az, bx, bz, yb, yt, u0, u1) => {
       const i0 = pos.length / 3;
-      pos.push(ax, y0, az, bx, y0, bz, ax, y1, az, bx, y1, bz);
+      pos.push(ax, yb, az, bx, yb, bz, ax, yt, az, bx, yt, bz);
       uvs.push(u0, 0, u1, 0, u0, 1, u1, 1);
       idx.push(i0, i0 + 1, i0 + 2, i0 + 2, i0 + 1, i0 + 3);
     };
@@ -314,8 +314,8 @@ export function buildMuseum(scene) {
       const a1 = aStart + (aEnd - aStart) * t1;
       const c0 = Math.cos(a0), s0 = Math.sin(a0);
       const c1 = Math.cos(a1), s1 = Math.sin(a1);
-      pushQuad(cx + rOut * c0, cz + rOut * s0, cx + rOut * c1, cz + rOut * s1, 0, h, t0 * 4, t1 * 4);
-      pushQuad(cx + rIn * c1, cz + rIn * s1, cx + rIn * c0, cz + rIn * s0, 0, h, t1 * 4, t0 * 4);
+      pushQuad(cx + rOut * c0, cz + rOut * s0, cx + rOut * c1, cz + rOut * s1, y0, h, t0 * 4, t1 * 4);
+      pushQuad(cx + rIn * c1, cz + rIn * s1, cx + rIn * c0, cz + rIn * s0, y0, h, t1 * 4, t0 * 4);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -792,87 +792,106 @@ export function buildMuseum(scene) {
   buildCurvedWall(10, -71, 12.4, 0.35, Math.PI / 2, Math.PI, 6.8, roseWall);
   decorateBend(10, -71, Math.PI / 2, Math.PI, goldMat);
 
-  // ---------- HALL 4: Dark Stepped Memories Theatre (Inspired by uploaded cinema refs) ----------
-  const theatreWall = mat(0x0b0e18, 0.92);
-  const darkAcoustic = mat(0x111624, 0.88);
-  const cinemaFloorMat = mat(0x0e121e, 0.78);
+  // ---------- HALL 4: Deep Stepped Memories Theatre (Stadium Risers, Under-Tread LEDs & Movie Mode) ----------
+  const theatreWall = new THREE.MeshStandardMaterial({ color: 0x0b0e18, roughness: 0.94, metalness: 0, envMapIntensity: 0.06 });
+  const darkAcoustic = new THREE.MeshStandardMaterial({ color: 0x101522, roughness: 0.92, metalness: 0, envMapIntensity: 0.06 });
+  const cinemaFloorMat = new THREE.MeshStandardMaterial({ color: 0x0d111c, roughness: 0.88, metalness: 0, envMapIntensity: 0.06 });
   const blueLedMat = new THREE.MeshBasicMaterial({ color: 0x2ec8ff });
-  const warmStepMat = new THREE.MeshBasicMaterial({ color: 0xffd28a });
+  const warmStepMat = new THREE.MeshBasicMaterial({ color: 0xffcf82 });
 
-  // Upper entry landing (z: -71..-72.5, y=0) -> 3 glowing stepped tiers down into main pit (y=-0.36)
-  const flEntry = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 2.2), cinemaFloorMat);
-  flEntry.rotation.x = -Math.PI / 2; flEntry.position.set(0, 0.002, -71.9); addStatic(flEntry);
-  for (let st = 0; st < 3; st++) {
-    const sy = -(st + 1) * 0.12, sz = -73.0 - st * 0.95;
-    B(18.2, 0.14, 1.0, 0, sy - 0.06, sz, cinemaFloorMat);
-    B(5.2, 0.025, 0.05, 0, sy + 0.015, sz + 0.48, warmStepMat);
+  // Upper cinema balcony landing (z: -71..-72.8, y=0) -> 8 stadium steps down (-0.22m/step) to deep pit (y=-1.76m)
+  const flEntry = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 2.1), cinemaFloorMat);
+  flEntry.rotation.x = -Math.PI / 2; flEntry.position.set(0, 0.002, -71.85); addStatic(flEntry);
+  for (let st = 0; st < 8; st++) {
+    const sy = -(st + 1) * 0.22;
+    const sz = -73.225 - st * 0.85;
+    // Solid stadium step tier across hall
+    B(18.2, 0.28, 0.90, 0, sy - 0.14, sz, cinemaFloorMat);
+    // Illuminated under-tread LED strip along central aisle (4.6m wide) + subtle outer edge markers
+    B(4.6, 0.03, 0.04, 0, sy + 0.015, sz + 0.43, warmStepMat);
+    [-2.25, 2.25].forEach((ax) => {
+      B(0.10, 0.025, 0.20, ax, sy + 0.015, sz, blueLedMat);
+    });
   }
-  const flPit = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 13.5), cinemaFloorMat);
-  flPit.rotation.x = -Math.PI / 2; flPit.position.set(0, -0.36, -81.8); addStatic(flPit);
-  const apseFl = new THREE.Mesh(new THREE.CircleGeometry(9.2, 32, Math.PI, Math.PI), cinemaFloorMat);
-  apseFl.rotation.x = -Math.PI / 2; apseFl.position.set(0, -0.358, -84); addStatic(apseFl);
+  // Sleek sloped cinema stair handrails flanking the downward center aisle (x = ±2.38)
+  [-2.38, 2.38].forEach((rx) => {
+    for (let st = 0; st <= 8; st += 2) {
+      const py = -(st * 0.22);
+      const pz = -72.8 - st * 0.85;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.95, 10), darkMetal);
+      post.position.set(rx, py + 0.47, pz);
+      addStatic(post);
+    }
+    const railLen = Math.hypot(6.8, 1.76);
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, railLen, 10), chromeMat);
+    rail.position.set(rx, 0.94 - 0.88, -76.2);
+    rail.rotation.x = Math.PI / 2 - Math.atan2(1.76, 6.8);
+    addStatic(rail);
+  });
 
-  // Subtle central glowing cinema aisle path + raised central sofa platform (only ONE sofa in centre!)
-  const aisleStrip = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 11.2), mat(0x141b2c, 0.85));
-  aisleStrip.rotation.x = -Math.PI / 2; aisleStrip.position.set(0, -0.352, -81.2); addStatic(aisleStrip);
-  [-1.62, 1.62].forEach((ax) => {
-    for (let pz = -75.6; pz >= -87.4; pz -= 1.15) {
-      const dot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.24), blueLedMat);
-      dot.position.set(ax, -0.345, pz); addStatic(dot);
+  // Lower main cinema floor pit (z: -79.5..-92.5, y = -1.76m) + curved screen apse floor
+  const flPit = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 13.8), cinemaFloorMat);
+  flPit.rotation.x = -Math.PI / 2; flPit.position.set(0, -1.76, -86.2); addStatic(flPit);
+  const apseFl = new THREE.Mesh(new THREE.CircleGeometry(9.2, 32, Math.PI, Math.PI), cinemaFloorMat);
+  apseFl.rotation.x = -Math.PI / 2; apseFl.position.set(0, -1.758, -84); addStatic(apseFl);
+
+  // Subtle central glowing cinema aisle carpet + raised plush carpet dais for ONLY ONE sofa (y = -1.60m)
+  const aisleStrip = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 10.6), new THREE.MeshStandardMaterial({ color: 0x151c2d, roughness: 0.9, envMapIntensity: 0.05 }));
+  aisleStrip.rotation.x = -Math.PI / 2; aisleStrip.position.set(0, -1.752, -84.6); addStatic(aisleStrip);
+  [-1.92, 1.92].forEach((ax) => {
+    for (let pz = -79.9; pz >= -88.6; pz -= 1.05) {
+      const dot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.22), blueLedMat);
+      dot.position.set(ax, -1.745, pz); addStatic(dot);
     }
   });
-  // Raised plush carpet dais for the single central sofa (y = -0.18)
-  B(3.4, 0.20, 2.2, 0, -0.28, -80.1, mat(0x1a1524, 0.9));
-  B(3.44, 0.025, 2.24, 0, -0.175, -80.1, mat(0x281320, 0.88));
-  B(3.46, 0.02, 0.04, 0, -0.165, -81.2, warmStepMat);
+  B(3.6, 0.18, 2.3, 0, -1.69, -82.8, darkAcoustic);
+  B(3.64, 0.025, 2.34, 0, -1.595, -82.8, new THREE.MeshStandardMaterial({ color: 0x2a1421, roughness: 0.92, envMapIntensity: 0.05 }));
+  B(3.66, 0.02, 0.04, 0, -1.585, -83.95, warmStepMat);
 
-  // Dark acoustic ceiling + longitudinal electric-blue LED lines running straight toward screen (Ref 1)
+  // Dark acoustic ceiling + longitudinal electric-blue LED lines + full-depth walls down to -2.2m
   B(18.6, 0.3, 24, 0, 8.3, -82, theatreWall);
   [-6.2, -2.2, 2.2, 6.2].forEach((lx) => {
     B(0.08, 0.06, 18.8, lx, 8.10, -81.2, blueLedMat);
   });
-  // Small dark cinema entry portal wall (2.8m wide door, 3.5m high — intimate transition into dark theatre!)
   wallWithDoor(0, -71, 18.4, 8.2, 2.8, 3.5, 0, theatreWall);
+  B(18.4, 2.4, 0.35, 0, -1.2, -71, theatreWall);
   addPortalDoor(0, -71, 0, 'cinema-door');
-  B(0.35, 8.6, 13.4, -9.1, 3.9, -77.5, theatreWall);
-  B(0.35, 8.6, 13.4, 9.1, 3.9, -77.5, theatreWall);
-  buildCurvedWall(0, -84, 9.1, 0.35, Math.PI, Math.PI * 2, 8.6, theatreWall, 28);
+  B(0.35, 10.8, 13.4, -9.1, 3.0, -77.5, theatreWall);
+  B(0.35, 10.8, 13.4, 9.1, 3.0, -77.5, theatreWall);
+  buildCurvedWall(0, -84, 9.1, 0.35, Math.PI, Math.PI * 2, 8.4, theatreWall, 28, -2.4);
 
-  // Angled geometric acoustic wall panels + glowing vertical electric-blue LED strips on left & right (Ref 1 & 2)
+  // Angled geometric acoustic wall panels + glowing vertical electric-blue LED strips on left & right
   [-1, 1].forEach((s) => {
     for (let z = -73.5; z >= -87.5; z -= 2.8) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 8.4, 1.35), darkAcoustic);
-      fin.position.set(s * 8.75, 3.85, z);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 10.4, 1.35), darkAcoustic);
+      fin.position.set(s * 8.75, 3.0, z);
       fin.rotation.y = s * 0.22;
       addStatic(fin);
-      const vLed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 8.2, 0.06), blueLedMat);
-      vLed.position.set(s * 8.55, 3.85, z);
+      const vLed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 10.0, 0.06), blueLedMat);
+      vLed.position.set(s * 8.55, 3.0, z);
       addStatic(vLed);
-      // Small side-wall glowing accent markers (Ref 2)
       const marker = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.14), blueLedMat);
-      marker.position.set(s * 8.52, 1.15, z - 1.4);
+      marker.position.set(s * 8.52, -0.35, z - 1.4);
       addStatic(marker);
     }
   });
 
   // Cinema Projector Housing on rear ceiling + subtle light beam toward big screen
   const proj = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 1.2), darkMetal);
-  proj.position.set(0, 7.65, -73.2); addStatic(proj);
+  proj.position.set(0, 7.65, -72.8); addStatic(proj);
   const projLens = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.25, 14), blueLedMat);
-  projLens.rotation.x = Math.PI / 2; projLens.position.set(0, 7.58, -73.85); addStatic(projLens);
-  const beamCone = new THREE.Mesh(
-    new THREE.ConeGeometry(4.4, 16.5, 18, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x7bc8ff, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
-  );
-  beamCone.rotation.x = -Math.PI / 2 + 0.21;
-  beamCone.position.set(0, 5.7, -81.8);
+  projLens.rotation.x = Math.PI / 2; projLens.position.set(0, 7.58, -73.45); addStatic(projLens);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0x7bc8ff, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const beamCone = new THREE.Mesh(new THREE.ConeGeometry(4.6, 17.5, 18, 1, true), beamMat);
+  beamCone.rotation.x = -Math.PI / 2 + 0.29;
+  beamCone.position.set(0, 4.9, -81.8);
   addStatic(beamCone);
 
-  // Massive Wall-to-Wall Cinema Screen (14.4m x 6.4m) at z = -90.6 facing +Z toward the sofa!
-  const stage = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.45, 2.2), darkAcoustic);
-  stage.position.set(0, -0.18, -90.0); addStatic(stage);
-  const screenBorder = new THREE.Mesh(new THREE.BoxGeometry(14.6, 6.65, 0.18), darkMetal);
-  screenBorder.position.set(0, 3.45, -90.75); addStatic(screenBorder);
+  // Massive Wall-to-Wall Cinema Screen (14.6m x 6.9m) at z = -90.6 facing +Z toward the sofa!
+  const stage = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.65, 2.4), darkAcoustic);
+  stage.position.set(0, -1.50, -90.0); addStatic(stage);
+  const screenBorder = new THREE.Mesh(new THREE.BoxGeometry(15.0, 7.25, 0.18), darkMetal);
+  screenBorder.position.set(0, 2.45, -90.75); addStatic(screenBorder);
   const screenDefaultTex = (() => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
     const g = c.getContext('2d');
@@ -883,22 +902,24 @@ export function buildMuseum(scene) {
     g.fillStyle = '#e8f6ff'; g.font = 'italic 54px Georgia'; g.textAlign = 'center';
     g.fillText('Our Memories Theatre', 512, 232);
     g.fillStyle = 'rgba(215,235,255,0.82)'; g.font = '25px Georgia';
-    g.fillText('Sit together on the sofa to watch your memories play like a movie', 512, 294);
+    g.fillText('Sit together on the sofa and turn on Movie Mode', 512, 294);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
   const screenMat = new THREE.MeshBasicMaterial({ map: screenDefaultTex });
-  const bigScreen = new THREE.Mesh(new THREE.PlaneGeometry(14.1, 6.2), screenMat);
-  bigScreen.position.set(0, 3.45, -90.63); addStatic(bigScreen);
+  const bigScreen = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 6.8), screenMat);
+  bigScreen.position.set(0, 2.45, -90.63); addStatic(bigScreen);
 
-  // Soft screen bounce light inside the dark theatre
-  const screenGlowLight = new THREE.PointLight(0x6ec3ff, 34, 24, 1.5);
-  screenGlowLight.position.set(0, 3.2, -87.5);
-  scene.add(screenGlowLight);
+  // Soft screen bounce light + dedicated Movie-Mode couple fill light so characters remain visible in the dark!
+  const screenGlowLight = new THREE.PointLight(0x78c8ff, 34, 24, 1.5);
+  screenGlowLight.position.set(0, 2.2, -87.6);
+  const sofaCharLight = new THREE.PointLight(0xd9e8ff, 0, 4.6, 1.8);
+  sofaCharLight.position.set(0, -0.15, -83.85);
+  scene.add(screenGlowLight, sofaCharLight);
 
-  // ONLY ONE Plush Velvet Loveseat Sofa in the Center (facing the big screen!)
+  // ONLY ONE Plush Velvet Loveseat Sofa in the lower center (on the -1.60m dais!)
   const sofaGroup = new THREE.Group();
-  sofaGroup.position.set(0, -0.17, -80.1);
+  sofaGroup.position.set(0, -1.60, -82.8);
   const sofaVelvet = new THREE.MeshPhysicalMaterial({ color: 0x5c1830, roughness: 0.78, sheen: 0.45, sheenColor: new THREE.Color(0xc45878) });
   const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.06, 0.88), darkWalnut);
   sofaBase.position.y = 0.11;
@@ -928,10 +949,10 @@ export function buildMuseum(scene) {
   addStatic(sofaGroup);
 
   const THEATRE_SOFA = {
-    x: 0, z: -80.1,
-    boySeat: { x: 0.25, y: -0.17, z: -80.22, ry: Math.PI },
-    girlSeat: { x: -0.25, y: -0.17, z: -80.22, ry: Math.PI },
-    exitSpot: { x: 0, z: -81.35 }
+    x: 0, z: -82.8,
+    boySeat: { x: 0.25, y: -1.60, z: -82.92, ry: Math.PI },
+    girlSeat: { x: -0.25, y: -1.60, z: -82.92, ry: Math.PI },
+    exitSpot: { x: 0, z: -84.15 }
   };
 
   // ---------- Lighting (Optimized: Hemisphere + Key Dir + 2 Dynamic Room Lights) ----------
@@ -1052,9 +1073,9 @@ export function buildMuseum(scene) {
       screenMat.map = sl.photo.material.map;
       const sx = sl.photo.scale.x, sy = sl.photo.scale.y;
       const aspect = (sx * 3.66) / Math.max(0.1, sy * 2.66);
-      const w = aspect > 14.1 / 6.2 ? 14.1 : 6.2 * aspect;
-      const h = aspect > 14.1 / 6.2 ? 14.1 / aspect : 6.2;
-      bigScreen.scale.set(w / 14.1, h / 6.2, 1);
+      const w = aspect > 14.5 / 6.8 ? 14.5 : 6.8 * aspect;
+      const h = aspect > 14.5 / 6.8 ? 14.5 / aspect : 6.8;
+      bigScreen.scale.set(w / 14.5, h / 6.8, 1);
       screenMat.needsUpdate = true;
     }
   }
@@ -1064,6 +1085,7 @@ export function buildMuseum(scene) {
     slots.forEach((s, i) => {
       const f = frames[i];
       s.caption = f ? f.caption : '';
+      s.title = slotName(i);
       s.has = !!f;
       if (s.video) { s.video.pause(); s.video.removeAttribute('src'); s.video.load(); s.video = null; }
       const m = s.photo.material;
@@ -1075,9 +1097,15 @@ export function buildMuseum(scene) {
         m.map = tex; m.color.set(0xffffff); m.needsUpdate = true;
         if (theatreSlides.includes(s) && theatreSlides[slideIdx % theatreSlides.length] === s) showTheatreSlide(slideIdx);
       };
-      if (!f) { m.map = s.defaultTex; m.color.set(0xffffff); m.needsUpdate = true; s.photo.scale.set(1, 1, 1); return; }
+      if (!f) {
+        s.frameType = ''; s.frameSrc = ''; s.frameText = '';
+        m.map = s.defaultTex; m.color.set(0xffffff); m.needsUpdate = true; s.photo.scale.set(1, 1, 1); return;
+      }
       theatreSlides.push(s);
       const file = f.file || f.image, type = f.type || 'image';
+      s.frameType = type;
+      s.frameSrc = file ? '/uploads/' + file : '';
+      s.frameText = f.text || '';
       if (type === 'note') setTex(noteTex(f.text || ''), 4 / 3);
       else if (type === 'video') {
         const v = document.createElement('video');
@@ -1106,7 +1134,9 @@ export function buildMuseum(scene) {
     { type: 'box', x: 21, z: -19, hw: 1.3, hd: 0.55 },
     { type: 'circle', x: 42, z: -40, r: 1.65 },
     { type: 'circle', x: 21, z: -61, r: 2.15 },
-    { type: 'box', x: 0, z: -80.1, hw: 1.42, hd: 0.56 },
+    { type: 'box', x: -2.38, z: -76.2, hw: 0.14, hd: 3.45 },
+    { type: 'box', x: 2.38, z: -76.2, hw: 0.14, hd: 3.45 },
+    { type: 'box', x: 0, z: -82.8, hw: 1.42, hd: 0.56 },
     { type: 'box', x: 0, z: -90.0, hw: 7.8, hd: 1.6 }
   ];
 
@@ -1183,14 +1213,15 @@ export function buildMuseum(scene) {
     return [px, pz];
   }
 
-  // Exact floor height so players step smoothly down into the dark cinema theatre & up onto sofa dais
+  // Exact floor height so players step cleanly down 8 stadium stairs into the lower theatre & onto sofa dais
   function getFloorY(x, z) {
-    if (z > -72.5) return 0;
-    if (z > -73.5) return -0.12;
-    if (z > -74.5) return -0.24;
-    if (z > -75.4) return -0.34;
-    if (Math.abs(x) <= 1.75 && z >= -81.25 && z <= -78.95) return -0.17;
-    return -0.36;
+    if (z > -72.8) return 0;
+    if (z > -79.6) {
+      const st = Math.min(7, Math.floor((-72.8 - z) / 0.85));
+      return -(st + 1) * 0.22;
+    }
+    if (Math.abs(x) <= 1.85 && z >= -83.95 && z <= -81.65) return -1.60;
+    return -1.76;
   }
 
   function getRoomAt(x, z) {
@@ -1202,9 +1233,15 @@ export function buildMuseum(scene) {
     return best;
   }
 
-  function updateMuseum(dt, playerCoords, activeRoom) {
+  const _cBlueOn = new THREE.Color(0x2ec8ff), _cBlueOff = new THREE.Color(0x010306);
+  const _cStepOn = new THREE.Color(0xffcf82), _cStepOff = new THREE.Color(0x030201);
+  const _cBgOn = new THREE.Color(0x0e0c10), _cBgMovie = new THREE.Color(0x010103);
+  const _cFogOn = new THREE.Color(0x141016), _cFogMovie = new THREE.Color(0x010103);
+  let movieDarkBlend = 0;
+
+  function updateMuseum(dt, playerCoords, activeRoom, movieMode = false) {
     doors.forEach((d) => {
-      const near = playerCoords.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < 5.6);
+      const near = !movieMode && playerCoords.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < 5.6);
       d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 6.5);
       d.panels.forEach((p) => {
         if (p.mode === 'swing') p.mesh.rotation.y = p.side * d.open * 1.38;
@@ -1218,15 +1255,30 @@ export function buildMuseum(scene) {
     nearLightA.position.z += (rA.cz - nearLightA.position.z) * Math.min(1, dt * 4);
     nearLightB.position.x += (rB.cx - nearLightB.position.x) * Math.min(1, dt * 4);
     nearLightB.position.z += (rB.cz - nearLightB.position.z) * Math.min(1, dt * 4);
-    // Smoothly dim lights when entering the dark cinema theatre
-    hemiLight.intensity += ((inTheatre ? 0.34 : 1.08) - hemiLight.intensity) * Math.min(1, dt * 3);
-    dirLight.intensity += ((inTheatre ? 0.16 : 0.72) - dirLight.intensity) * Math.min(1, dt * 3);
-    nearLightA.intensity += ((inTheatre ? 12 : 125) - nearLightA.intensity) * Math.min(1, dt * 3);
-    nearLightB.intensity += ((inTheatre ? 10 : 95) - nearLightB.intensity) * Math.min(1, dt * 3);
+
+    movieDarkBlend += ((movieMode ? 1 : 0) - movieDarkBlend) * Math.min(1, dt * 3.5);
+    const targetHemi = movieMode ? 0.015 : (inTheatre ? 0.34 : 1.08);
+    const targetDir = movieMode ? 0.0 : (inTheatre ? 0.16 : 0.72);
+    const targetNA = movieMode ? 0.0 : (inTheatre ? 12 : 125);
+    const targetNB = movieMode ? 0.0 : (inTheatre ? 10 : 95);
+
+    hemiLight.intensity += (targetHemi - hemiLight.intensity) * Math.min(1, dt * 3.5);
+    dirLight.intensity += (targetDir - dirLight.intensity) * Math.min(1, dt * 3.5);
+    nearLightA.intensity += (targetNA - nearLightA.intensity) * Math.min(1, dt * 3.5);
+    nearLightB.intensity += (targetNB - nearLightB.intensity) * Math.min(1, dt * 3.5);
+
+    // Movie Mode: darken room walls/LEDs completely while keeping the giant screen & seated couple visible
+    blueLedMat.color.lerpColors(_cBlueOn, _cBlueOff, movieDarkBlend);
+    warmStepMat.color.lerpColors(_cStepOn, _cStepOff, movieDarkBlend);
+    if (scene.background && scene.background.isColor) scene.background.lerpColors(_cBgOn, _cBgMovie, movieDarkBlend);
+    if (scene.fog && scene.fog.color) scene.fog.color.lerpColors(_cFogOn, _cFogMovie, movieDarkBlend);
+    beamMat.opacity = 0.045 + movieDarkBlend * 0.035;
+    screenGlowLight.intensity += ((movieMode ? 52 : 34) - screenGlowLight.intensity) * Math.min(1, dt * 3.5);
+    sofaCharLight.intensity += ((movieMode ? 18 : 0) - sofaCharLight.intensity) * Math.min(1, dt * 3.5);
 
     if (theatreSlides.length > 1) {
       slideTimer += dt;
-      if (slideTimer > 5.5) {
+      if (slideTimer > (movieMode ? 4.5 : 5.5)) {
         slideTimer = 0;
         slideIdx = (slideIdx + 1) % theatreSlides.length;
         showTheatreSlide(slideIdx);

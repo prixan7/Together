@@ -322,11 +322,13 @@ function applyAdminSeated(seatedIds = []) {
 }
 
 const anim = (av, sp, dt) => (av.mixer ? animateModel(av, sp, dt) : animate(av, sp, dt));
+let movieMode = false;
 const socket = io({ auth: { token } });
 
 socket.on('init', async (d) => {
   frames = d.frames;
   handPair = d.handPair || null;
+  movieMode = !!d.movieMode;
   applyFrames(frames); paint();
   await Promise.all(Object.values(d.players).map(add));
   if (d.seated && d.seated.length) applyAdminSeated(d.seated);
@@ -386,6 +388,7 @@ socket.on('hug', () => {
   });
 });
 socket.on('sit', ({ seated }) => applyAdminSeated(seated || []));
+socket.on('movieMode', ({ active }) => { movieMode = !!active; });
 socket.on('cancelPose', ({ from }) => {
   Object.entries(others).forEach(([id, o]) => {
     if (o.av.rig) {
@@ -444,7 +447,7 @@ const clock = new THREE.Clock();
   if (povId && others[povId]) {
     const target = others[povId].av;
     const room = getRoomAt(target.position.x, target.position.z);
-    updateMuseum(dt, coords, room);
+    updateMuseum(dt, coords, room, movieMode);
     const yaw = target.rotation.y + Math.PI + povYawOff;
     const idealX = target.position.x + Math.sin(yaw) * Math.cos(povPitch) * povDist;
     const idealZ = target.position.z + Math.cos(yaw) * Math.cos(povPitch) * povDist;
@@ -453,7 +456,7 @@ const clock = new THREE.Clock();
     povCam.lookAt(target.position.x, target.position.y + 1.38, target.position.z);
     renderer.render(scene, povCam);
   } else {
-    updateMuseum(dt, coords, 0);
+    updateMuseum(dt, coords, 0, movieMode);
     renderer.render(scene, orthoCam);
   }
 })();

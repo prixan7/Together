@@ -41,8 +41,15 @@ const io = new Server(server, { maxHttpBufferSize: 1e6 });
 const tokens = new Set();
 const players = {};
 let handPair = null;
+let movieMode = false;
 const seated = new Set();
 const chatHistory = [];
+const syncMovieOff = () => {
+  if (!seated.size && movieMode) {
+    movieMode = false;
+    io.emit('movieMode', { active: false });
+  }
+};
 
 app.use(express.json());
 const auth = (req, res, next) => (tokens.has(req.headers['x-token']) ? next() : res.status(401).json({ error: 'Login required' }));
@@ -122,7 +129,7 @@ app.post('/api/admin/kick/:id', auth, (req, res) => {
 
 io.on('connection', (socket) => {
   const a = socket.handshake.auth || {};
-  if (tokens.has(a.token)) return socket.emit('init', { you: null, players, frames: loadFrames(), handPair, seated: [...seated] }); // admin watches, does not play
+  if (tokens.has(a.token)) return socket.emit('init', { you: null, players, frames: loadFrames(), handPair, seated: [...seated], movieMode }); // admin watches, does not play
   const clientId = typeof a.clientId === 'string' ? a.clientId.slice(0, 48) : '';
   if (clientId) {
     for (const [oldId, oldP] of Object.entries(players)) {
@@ -144,7 +151,7 @@ io.on('connection', (socket) => {
   const sry = typeof a.ry === 'number' && Number.isFinite(a.ry) ? a.ry : Math.PI;
   const p = { id: socket.id, clientId, name, gender, shirt: SHIRTS[gender][same % 2], x: sx, z: sz, ry: sry, micOn: false };
   players[socket.id] = p;
-  socket.emit('init', { you: socket.id, players, frames: loadFrames(), handPair, seated: [...seated], chatHistory });
+  socket.emit('init', { you: socket.id, players, frames: loadFrames(), handPair, seated: [...seated], chatHistory, movieMode });
   socket.broadcast.emit('joined', p);
   socket.on('move', (m) => {
     const me = players[socket.id];
@@ -160,20 +167,20 @@ io.on('connection', (socket) => {
       let sitChanged = false;
       if (seated.delete(socket.id)) sitChanged = true;
       if (other && seated.delete(other.id)) sitChanged = true;
-      if (sitChanged) io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
+      if (sitChanged) { io.emit('sit', { seated: [...seated], by: socket.id, name: me.name }); syncMovieOff(); }
     }
     io.emit('hand', { pair: handPair, by: socket.id, name: me.name });
   });
   socket.on('rose', () => {
     const me = players[socket.id]; if (!me) return;
     if (handPair) { handPair = null; io.emit('hand', { pair: null, by: socket.id, name: me.name }); }
-    if (seated.delete(socket.id)) io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
+    if (seated.delete(socket.id)) { io.emit('sit', { seated: [...seated], by: socket.id, name: me.name }); syncMovieOff(); }
     io.emit('rose', { from: socket.id, name: me.name });
   });
   socket.on('hug', () => {
     const me = players[socket.id]; if (!me) return;
     if (handPair) { handPair = null; io.emit('hand', { pair: null, by: socket.id, name: me.name }); }
-    if (seated.size) { seated.clear(); io.emit('sit', { seated: [], by: socket.id, name: me.name }); }
+    if (seated.size) { seated.clear(); io.emit('sit', { seated: [], by: socket.id, name: me.name }); syncMovieOff(); }
     io.emit('hug', { from: socket.id, name: me.name });
   });
   socket.on('heart', () => {
@@ -182,16 +189,21 @@ io.on('connection', (socket) => {
   });
   socket.on('sit', (d) => {
     const me = players[socket.id]; if (!me) return;
-    if (d && d.active === false) seated.delete(socket.id);
+    if (d && d.active === false) { seated.delete(socket.id); syncMovieOff(); }
     else {
       if (handPair) { handPair = null; io.emit('hand', { pair: null, by: socket.id, name: me.name }); }
       seated.add(socket.id);
     }
     io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
   });
+  socket.on('movieMode', (d) => {
+    const me = players[socket.id]; if (!me) return;
+    movieMode = !!(d && d.active);
+    io.emit('movieMode', { active: movieMode, by: socket.id, name: me.name });
+  });
   socket.on('cancelPose', () => {
     const me = players[socket.id]; if (!me) return;
-    if (seated.delete(socket.id)) io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
+    if (seated.delete(socket.id)) { io.emit('sit', { seated: [...seated], by: socket.id, name: me.name }); syncMovieOff(); }
     io.emit('cancelPose', { from: socket.id });
   });
   socket.on('chat', (d) => {
@@ -215,7 +227,7 @@ io.on('connection', (socket) => {
   });
   socket.on('disconnect', () => {
     delete players[socket.id];
-    if (seated.delete(socket.id)) io.emit('sit', { seated: [...seated] });
+    if (seated.delete(socket.id)) { io.emit('sit', { seated: [...seated] }); syncMovieOff(); }
     if (handPair && handPair.includes(socket.id)) { handPair = null; io.emit('hand', { pair: null }); }
     io.emit('left', socket.id);
   });
