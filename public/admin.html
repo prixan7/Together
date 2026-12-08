@@ -100,7 +100,7 @@ const pm = new THREE.PMREMGenerator(renderer);
 scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 pm.dispose();
 
-const { rooms, slots, THEATRE_SOFA, applyFrames, makeAvatar, animate, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
+const { rooms, slots, THEATRE_SOFA, applyFrames, makeAvatar, animate, clampCamera, getFloorY, getRoomAt, updateMuseum } = buildMuseum(scene);
 const bodiesReady = loadBodies();
 
 // Collect ceiling/roof meshes so Top View can hide them and Player POV can show them
@@ -383,6 +383,8 @@ const clock = new THREE.Clock();
     const px = o.av.position.x, pz = o.av.position.z;
     o.av.position.x += (o.tx - px) * Math.min(1, dt * 11);
     o.av.position.z += (o.tz - pz) * Math.min(1, dt * 11);
+    const ty = (o.av.rig && o.av.rig.sitting) ? THEATRE_SOFA.boySeat.y : getFloorY(o.tx, o.tz);
+    o.av.position.y += (ty - o.av.position.y) * Math.min(1, dt * 12);
     let d = o.try - o.av.rotation.y;
     o.av.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 11);
     const sp = Math.hypot(o.av.position.x - px, o.av.position.z - pz) / Math.max(dt, 0.001);
@@ -418,8 +420,8 @@ const clock = new THREE.Clock();
     const idealX = target.position.x + Math.sin(yaw) * Math.cos(povPitch) * povDist;
     const idealZ = target.position.z + Math.cos(yaw) * Math.cos(povPitch) * povDist;
     const [camX, camZ] = clampCamera(target.position.x, target.position.z, idealX, idealZ);
-    povCam.position.set(camX, 1.55 + Math.sin(povPitch) * povDist, camZ);
-    povCam.lookAt(target.position.x, 1.38, target.position.z);
+    povCam.position.set(camX, target.position.y + 1.55 + Math.sin(povPitch) * povDist, camZ);
+    povCam.lookAt(target.position.x, target.position.y + 1.38, target.position.z);
     renderer.render(scene, povCam);
   } else {
     updateMuseum(dt, coords, 0);

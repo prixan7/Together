@@ -6,6 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
 <title>Our Memory Museum</title>
 <style>
   [hidden]{display:none!important}
@@ -169,7 +170,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const { rooms, slots, THEATRE_SOFA, applyFrames, makeAvatar, animate, clampWalk, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
+const { rooms, slots, THEATRE_SOFA, applyFrames, makeAvatar, animate, clampWalk, clampCamera, getFloorY, getRoomAt, updateMuseum } = buildMuseum(scene);
 // Lightweight PBR environment map for realistic floor, marble, glass & brass reflections
 const pm = new THREE.PMREMGenerator(renderer);
 scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -302,9 +303,9 @@ $('leaveBtn').onclick = (e) => {
 // ---------- Login screen ----------
 let gender = '', myGender = '';
 const show = (id) => document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== id; });
-$('bPlayer').onclick = () => show('pGender');
+$('bPlayer').onclick = () => { if (isTouchDevice) enterLandscapeFullscreen(); show('pGender'); };
 $('bAdmin').onclick = () => { show('pAdmin'); $('aid').focus(); };
-document.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { gender = b.dataset.g; show('pName'); $('name').focus(); }; });
+document.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { if (isTouchDevice) enterLandscapeFullscreen(); gender = b.dataset.g; show('pName'); $('name').focus(); }; });
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => show(b.dataset.back); });
 async function enterLandscapeFullscreen() {
   try {
@@ -401,6 +402,7 @@ function applySeatedState(seatedIds = []) {
     if (p.isMe) {
       me.x = seat.x; me.z = seat.z; me.ry = seat.ry;
       holdingHands = false;
+      yaw = 0; pitch = 0.16; camDist = 3.6;
     } else if (p.o) {
       p.o.tx = seat.x; p.o.tz = seat.z; p.o.try = seat.ry;
     }
@@ -415,7 +417,10 @@ async function start(name, g, saved = null) {
   msg('Opening the museum…');
   if (!saved) { try { audioInit(); } catch {} }
   else {
-    const resumeAudio = () => { try { audioInit(); if (ac && ac.state === 'suspended') ac.resume(); } catch {} };
+    const resumeAudio = () => {
+      try { audioInit(); if (ac && ac.state === 'suspended') ac.resume(); } catch {}
+      if (isTouchDevice) enterLandscapeFullscreen();
+    };
     addEventListener('pointerdown', resumeAudio, { once: true });
     addEventListener('keydown', resumeAudio, { once: true });
   }
@@ -601,7 +606,12 @@ $('btnSit').onclick = (e) => {
     showLoveToast('Walk to the sofa in Memories Theatre to sit');
     return;
   }
-  socket.emit('sit', { active: !amSeated });
+  if (amSeated) {
+    me.x = THEATRE_SOFA.exitSpot.x; me.z = THEATRE_SOFA.exitSpot.z;
+    socket.emit('cancelPose');
+    return;
+  }
+  socket.emit('sit', { active: true });
 };
 $('btnHeart').onclick = (e) => { e.stopPropagation(); if (socket) socket.emit('heart'); };
 
@@ -651,6 +661,7 @@ renderer.domElement.addEventListener('wheel', (e) => {
   camDist = clamp(camDist * (e.deltaY > 0 ? 1.09 : 0.92), 1.6, 8.5);
 }, { passive: false });
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.pointerId === joyPtr) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 2) {
     const [a, b] = [...pts.values()];
@@ -658,14 +669,17 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   }
 });
 addEventListener('pointermove', (e) => {
+  if (e.pointerId === joyPtr) return;
   const p = pts.get(e.pointerId);
   if (!p) return;
   if (pts.size >= 2) {
     p.x = e.clientX; p.y = e.clientY;
     const [a, b] = [...pts.values()];
     const d1 = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinchDist0 > 10 && d1 > 10) camDist = clamp(camDist * (pinchDist0 / d1), 1.6, 8.5);
-    pinchDist0 = d1;
+    if (pinchDist0 > 18 && d1 > 18 && Math.abs(d1 - pinchDist0) > 3) {
+      camDist = clamp(camDist * (pinchDist0 / d1), 1.6, 8.5);
+      pinchDist0 = d1;
+    }
   } else {
     yaw -= (e.clientX - p.x) * 0.0052;
     pitch = clamp(pitch + (e.clientY - p.y) * 0.004, -0.05, 0.85);
@@ -682,6 +696,10 @@ addEventListener('pointercancel', releaseLook);
 // ---------- Main Render Loop ----------
 const clock = new THREE.Clock();
 let sendT = 0, saveT = 0, lastSent = { x: 0, z: 0, ry: 0 }, lastRoom = -1, heartSpawnT = 0, videoTick = 0, loopRunning = false;
+let myY = 0;
+const smoothCamPos = new THREE.Vector3(0, 2.5, 8.5);
+const smoothLookPos = new THREE.Vector3(0, 1.38, 4);
+let camInit = false;
 
 function loop() {
   if (!loopRunning) loopRunning = true;
@@ -694,12 +712,14 @@ function loop() {
   let speed = 0;
 
   if (len > 0.08) {
-    // Moving immediately exits hug, kneeling-rose, or sofa sit so players are never locked!
+    // Moving immediately exits hug, kneeling-rose, or sofa sit cleanly!
     if (mine.rig && (mine.rig.hugTimer > 0 || mine.rig.hugBlend > 0 || mine.rig.roseTimer > 0 || mine.rig.roseKneelBlend > 0 || mine.rig.sitting)) {
+      const wasSeated = !!mine.rig.sitting;
       mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
       mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none';
       if (mine.rig.rose) mine.rig.rose.visible = false;
       mine.rig.sitting = false; mine.rig.sitBlend = 0;
+      if (wasSeated) { me.x = THEATRE_SOFA.exitSpot.x; me.z = THEATRE_SOFA.exitSpot.z; }
       const p0 = Object.values(others)[0];
       if (p0 && p0.av.rig) { p0.av.rig.hugTimer = 0; p0.av.rig.hugBlend = 0; }
       updateLoveUI();
@@ -737,7 +757,9 @@ function loop() {
     }
   }
 
-  mine.position.set(me.x, 0, me.z);
+  const targetMyY = (mine.rig && mine.rig.sitting) ? THEATRE_SOFA.boySeat.y : getFloorY(me.x, me.z);
+  myY += (targetMyY - myY) * Math.min(1, dt * 12);
+  mine.position.set(me.x, myY, me.z);
   mine.rotation.y = me.ry;
 
   // Hand-holding & Hug exact 3D IK targets between both characters
@@ -784,7 +806,9 @@ function loop() {
   const playerCoords = [{ x: me.x, z: me.z }];
   for (const o of Object.values(others)) {
     const px = o.av.position.x, pz = o.av.position.z;
+    const oTargetY = (o.av.rig && o.av.rig.sitting) ? THEATRE_SOFA.boySeat.y : getFloorY(o.tx, o.tz);
     o.av.position.x += (o.tx - px) * Math.min(1, dt * 11);
+    o.av.position.y += (oTargetY - o.av.position.y) * Math.min(1, dt * 11);
     o.av.position.z += (o.tz - pz) * Math.min(1, dt * 11);
     let d = o.try - o.av.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -823,13 +847,29 @@ function loop() {
     p.sp.material.opacity = Math.min(1, p.life * 0.9);
   }
 
-  // Camera follow with pinch/wheel zoom & curved-wall collision raymarch
+  // Smooth damped camera follow (no sudden jumps or unwanted zooms when walking)
   const dist = camDist;
   const idealX = me.x + Math.sin(yaw) * Math.cos(pitch) * dist;
   const idealZ = me.z + Math.cos(yaw) * Math.cos(pitch) * dist;
   const [camX, camZ] = clampCamera(me.x, me.z, idealX, idealZ);
-  cam.position.set(camX, 1.5 + Math.sin(pitch) * dist, camZ);
-  cam.lookAt(me.x, 1.38, me.z);
+  const desiredCamY = myY + 1.48 + Math.sin(pitch) * dist;
+  const lookTargetY = myY + (mine.rig && mine.rig.sitting ? 1.35 : 1.36);
+  const lookTargetZ = me.z + (mine.rig && mine.rig.sitting ? -1.4 : 0);
+  if (!camInit) {
+    camInit = true;
+    smoothCamPos.set(camX, desiredCamY, camZ);
+    smoothLookPos.set(me.x, lookTargetY, lookTargetZ);
+  } else {
+    const camSmooth = Math.min(1, dt * 12);
+    smoothCamPos.x += (camX - smoothCamPos.x) * camSmooth;
+    smoothCamPos.y += (desiredCamY - smoothCamPos.y) * camSmooth;
+    smoothCamPos.z += (camZ - smoothCamPos.z) * camSmooth;
+    smoothLookPos.x += (me.x - smoothLookPos.x) * camSmooth;
+    smoothLookPos.y += (lookTargetY - smoothLookPos.y) * camSmooth;
+    smoothLookPos.z += (lookTargetZ - smoothLookPos.z) * camSmooth;
+  }
+  cam.position.copy(smoothCamPos);
+  cam.lookAt(smoothLookPos);
 
   const room = getRoomAt(me.x, me.z);
   if (room !== lastRoom) {

@@ -1,0 +1,9 @@
+{
+  "name": "Our Memory Museum",
+  "short_name": "Memory Museum",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e0c10",
+  "theme_color": "#0e0c10"
+}
