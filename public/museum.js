@@ -984,30 +984,6 @@ export function buildMuseum(scene) {
     } else if (idx % 3 === 1) {
       g.beginPath(); g.moveTo(90, 320); g.lineTo(250, 90); g.lineTo(410, 320); g.closePath(); g.fill();
       g.strokeStyle = ink; g.lineWidth = 6; g.strokeRect(48, 42, 416, 300);
-    } else if (style === 'cinema-door') {
-      // Intimate smaller dark acoustic cinema entrance doors with glowing marquee
-      [-1, 1].forEach((s) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, 0.55), darkMetal);
-        post.position.set(s * 1.48, 1.8, 0); g.add(post);
-      });
-      const hdr = new THREE.Mesh(new THREE.BoxGeometry(3.24, 0.42, 0.58), darkMetal);
-      hdr.position.set(0, 3.7, 0); g.add(hdr);
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.26, 0.62), new THREE.MeshBasicMaterial({ color: 0x35c9ff }));
-      sign.position.set(0, 3.72, 0); g.add(sign);
-      const acDoor = mat(0x161923, 0.72);
-      const cyanTrim = new THREE.MeshBasicMaterial({ color: 0x2cbdff });
-      [-1, 1].forEach((s) => {
-        const pivot = new THREE.Group();
-        pivot.position.set(s * 1.34, 0, 0);
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.32, 3.48, 0.1), acDoor);
-        leaf.position.set(-s * 0.66, 1.74, 0);
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.1, 0.14), cyanTrim);
-        bar.position.set(-s * 1.18, 1.5, 0);
-        const porthole = new THREE.Mesh(new THREE.CircleGeometry(0.18, 14), new THREE.MeshBasicMaterial({ color: 0x1e5a9e }));
-        porthole.position.set(-s * 0.66, 2.35, 0.06);
-        pivot.add(leaf, bar, porthole); g.add(pivot);
-        door.panels.push({ mesh: pivot, side: s, mode: 'swing' });
-      });
     } else {
       g.fillRect(90, 75, 160, 230);
       g.fillStyle = ink; g.beginPath(); g.arc(325, 200, 75, 0, Math.PI * 2); g.fill();

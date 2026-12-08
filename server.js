@@ -42,6 +42,7 @@ const tokens = new Set();
 const players = {};
 let handPair = null;
 const seated = new Set();
+const chatHistory = [];
 
 app.use(express.json());
 const auth = (req, res, next) => (tokens.has(req.headers['x-token']) ? next() : res.status(401).json({ error: 'Login required' }));
@@ -141,9 +142,9 @@ io.on('connection', (socket) => {
   const sx = typeof a.x === 'number' && Number.isFinite(a.x) ? a.x : (Object.keys(players).length ? 1.4 : -1.4);
   const sz = typeof a.z === 'number' && Number.isFinite(a.z) ? a.z : 4;
   const sry = typeof a.ry === 'number' && Number.isFinite(a.ry) ? a.ry : Math.PI;
-  const p = { id: socket.id, clientId, name, gender, shirt: SHIRTS[gender][same % 2], x: sx, z: sz, ry: sry };
+  const p = { id: socket.id, clientId, name, gender, shirt: SHIRTS[gender][same % 2], x: sx, z: sz, ry: sry, micOn: false };
   players[socket.id] = p;
-  socket.emit('init', { you: socket.id, players, frames: loadFrames(), handPair, seated: [...seated] });
+  socket.emit('init', { you: socket.id, players, frames: loadFrames(), handPair, seated: [...seated], chatHistory });
   socket.broadcast.emit('joined', p);
   socket.on('move', (m) => {
     const me = players[socket.id];
@@ -179,6 +180,25 @@ io.on('connection', (socket) => {
     const me = players[socket.id]; if (!me) return;
     if (seated.delete(socket.id)) io.emit('sit', { seated: [...seated], by: socket.id, name: me.name });
     io.emit('cancelPose', { from: socket.id });
+  });
+  socket.on('chat', (d) => {
+    const me = players[socket.id]; if (!me) return;
+    const text = String((d && d.text) || '').replace(/[<>]/g, '').trim().slice(0, 240);
+    if (!text) return;
+    const entry = { id: socket.id, name: me.name, gender: me.gender, text, ts: Date.now() };
+    chatHistory.push(entry);
+    if (chatHistory.length > 40) chatHistory.shift();
+    io.emit('chat', entry);
+  });
+  socket.on('voice:state', (d) => {
+    const me = players[socket.id]; if (!me) return;
+    me.micOn = !!(d && d.micOn);
+    socket.broadcast.emit('voice:state', { id: socket.id, name: me.name, micOn: me.micOn });
+  });
+  socket.on('rtc:signal', (d) => {
+    if (!players[socket.id] || !d || !d.signal) return;
+    if (d.to && players[d.to]) io.to(d.to).emit('rtc:signal', { from: socket.id, signal: d.signal });
+    else socket.broadcast.emit('rtc:signal', { from: socket.id, signal: d.signal });
   });
   socket.on('disconnect', () => {
     delete players[socket.id];
