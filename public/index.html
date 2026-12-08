@@ -70,6 +70,10 @@
   .cbtn:active{transform:scale(.92)}
   .cbtn.active{background:linear-gradient(135deg,rgba(181,47,84,.88),rgba(217,95,124,.88));border-color:#ffd0dc;color:#fff}
   .cbtn.near{border-color:#ffd89b;box-shadow:0 0 14px rgba(215,175,90,.55)}
+  .pbtn{height:44px;border-radius:24px;padding:0 14px;display:flex;align-items:center;gap:6px;border:1px solid rgba(110,205,255,.8);background:rgba(14,22,40,.78);color:#eef6ff;font:inherit;font-size:14px;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 4px 16px rgba(0,0,0,.48);white-space:nowrap;transition:transform .12s,background .2s,border-color .2s}
+  .pbtn:active{transform:scale(.94)}
+  .pbtn.near{border-color:#ffd89b;box-shadow:0 0 16px rgba(215,175,90,.62)}
+  .pbtn.active{background:linear-gradient(135deg,rgba(26,105,180,.92),rgba(48,145,220,.92));border-color:#b8ebff;color:#fff;box-shadow:0 0 18px rgba(60,185,255,.6)}
 
   /* Transparent circular virtual joystick */
   #joyBase{position:fixed;bottom:18px;left:18px;z-index:4;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.06);border:1.5px solid rgba(209,167,75,.45);backdrop-filter:blur(2px);touch-action:none;display:flex;align-items:center;justify-content:center}
@@ -90,6 +94,7 @@
     #joyKnob{width:36px;height:36px}
     #loveBar{bottom:12px;right:12px;gap:8px}
     .cbtn{width:44px;height:44px;font-size:18px}
+    .pbtn{height:40px;padding:0 11px;font-size:13px}
     #hud{top:8px;left:10px;padding:4px 10px;font-size:12px}
     #menuWrap{top:8px;right:10px;gap:6px}
     .topCircleBtn{width:38px;height:38px;font-size:16px}
@@ -181,9 +186,9 @@
   <button class="cbtn" id="btnHand" title="Hold Hands" aria-label="Hold Hands">🤝</button>
   <button class="cbtn" id="btnRose" title="Give Rose" aria-label="Give Rose">🌹</button>
   <button class="cbtn" id="btnHug" title="Hug" aria-label="Hug">🤗</button>
-  <button class="cbtn" id="btnSit" title="Sit on Theatre Sofa" aria-label="Sit" hidden>🛋️</button>
-  <button class="cbtn" id="btnMovie" title="Movie Mode (Lights Off)" aria-label="Movie Mode" hidden>🎬</button>
-  <button class="cbtn" id="btnView" title="View Memory" aria-label="View Memory" hidden>🔍</button>
+  <button class="pbtn" id="btnSit" title="Sit on Theatre Sofa" aria-label="Sit" hidden>🛋️ Sit</button>
+  <button class="pbtn" id="btnMovie" title="Movie Mode (Lights Off)" aria-label="Movie Mode" hidden>🎬 Movie</button>
+  <button class="pbtn" id="btnView" title="View Memory" aria-label="View Memory" hidden>🔍 View</button>
   <button class="cbtn" id="btnHeart" title="Send Heart" aria-label="Heart">♥</button>
 </div>
 
@@ -619,9 +624,11 @@ function updateLoveUI() {
   const sitBtn = $('btnSit');
   const amSeated = !!(mine && mine.rig && mine.rig.sitting);
   sitBtn.classList.toggle('active', amSeated);
+  sitBtn.textContent = amSeated ? '🛋️ Stand' : '🛋️ Sit';
   const mvBtn = $('btnMovie');
   if (mvBtn) {
     mvBtn.classList.toggle('active', movieMode);
+    mvBtn.textContent = movieMode ? '💡 Lights On' : '🎬 Movie';
     mvBtn.title = movieMode ? 'Movie Lights Off (Tap for Lights On)' : 'Turn On Movie Mode';
   }
 }
