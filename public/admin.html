@@ -100,7 +100,7 @@ const pm = new THREE.PMREMGenerator(renderer);
 scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 pm.dispose();
 
-const { rooms, slots, applyFrames, makeAvatar, animate, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
+const { rooms, slots, THEATRE_SOFA, applyFrames, makeAvatar, animate, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
 const bodiesReady = loadBodies();
 
 // Collect ceiling/roof meshes so Top View can hide them and Player POV can show them
@@ -300,18 +300,36 @@ async function add(p) {
   av.scale.setScalar(povId ? 1 : 2.2);
   av.position.set(p.x, 0, p.z);
   av.rotation.y = p.ry ?? Math.PI;
-  others[p.id] = { av, name: p.name, tx: p.x, tz: p.z, try: p.ry ?? Math.PI };
+  others[p.id] = { av, name: p.name, gender: p.gender, tx: p.x, tz: p.z, try: p.ry ?? Math.PI };
   renderVisitors();
+}
+
+function applyAdminSeated(seatedIds = []) {
+  const activeSet = new Set(seatedIds);
+  const entries = Object.entries(others);
+  const sitting = entries.filter(([id]) => activeSet.has(id));
+  const two = sitting.length >= 2;
+  entries.forEach(([id, o]) => {
+    if (!o.av.rig) return;
+    if (!activeSet.has(id)) { o.av.rig.sitting = false; o.av.rig.sitPartnerPresent = false; return; }
+    let isLean = o.gender === 'f';
+    if (two && sitting[0][1].gender === sitting[1][1].gender) isLean = sitting[1][0] === id;
+    o.av.rig.sitting = isLean ? 'lean' : 'upright';
+    o.av.rig.sitPartnerPresent = two;
+    const seat = isLean ? THEATRE_SOFA.girlSeat : THEATRE_SOFA.boySeat;
+    o.tx = seat.x; o.tz = seat.z; o.try = seat.ry;
+  });
 }
 
 const anim = (av, sp, dt) => (av.mixer ? animateModel(av, sp, dt) : animate(av, sp, dt));
 const socket = io({ auth: { token } });
 
-socket.on('init', (d) => {
+socket.on('init', async (d) => {
   frames = d.frames;
   handPair = d.handPair || null;
   applyFrames(frames); paint();
-  Object.values(d.players).forEach(add);
+  await Promise.all(Object.values(d.players).map(add));
+  if (d.seated && d.seated.length) applyAdminSeated(d.seated);
   renderVisitors();
 });
 socket.on('joined', add);
@@ -342,11 +360,12 @@ socket.on('hug', () => {
     }
   });
 });
+socket.on('sit', ({ seated }) => applyAdminSeated(seated || []));
 socket.on('cancelPose', ({ from }) => {
   Object.entries(others).forEach(([id, o]) => {
     if (o.av.rig) {
       o.av.rig.hugTimer = 0; o.av.rig.hugBlend = 0;
-      if (id === from) { o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; o.av.rig.roseRole = 'none'; }
+      if (id === from) { o.av.rig.roseTimer = 0; o.av.rig.roseKneelBlend = 0; o.av.rig.roseRole = 'none'; o.av.rig.sitting = false; o.av.rig.sitBlend = 0; }
     }
   });
 });

@@ -6,7 +6,7 @@ export const R = [
   'Sculpted Light Pavilion',
   'Terracotta Sky Vault',
   'Sapphire Rotunda',
-  'Rose & Gold Apse'
+  'Memories Theatre'
 ];
 
 export const P = [
@@ -768,51 +768,121 @@ export function buildMuseum(scene) {
   buildCurvedWall(10, -71, 12.4, 0.35, Math.PI / 2, Math.PI, 6.8, roseWall);
   decorateBend(10, -71, Math.PI / 2, Math.PI, goldMat);
 
-  // ---------- HALL 4: Rose & Gold Grand Apse ----------
+  // ---------- HALL 4: Memories Theatre (Big Screen + Central Loveseat Sofa) ----------
+  const theatreWall = wallMat(0x28131d);
   const fl4Mat = new THREE.MeshStandardMaterial({
-    map: darkWoodTex, bumpMap: plankBump, bumpScale: 0.015, roughnessMap: plankRough, roughness: 0.85, envMapIntensity: 0.68
+    map: darkWoodTex, bumpMap: plankBump, bumpScale: 0.015, roughnessMap: plankRough, roughness: 0.85, envMapIntensity: 0.65
   });
   const fl4 = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 14), fl4Mat);
   fl4.rotation.x = -Math.PI / 2; fl4.position.set(0, 0, -77.5); addStatic(fl4);
   const apseFl = new THREE.Mesh(new THREE.CircleGeometry(9.2, 32, Math.PI, Math.PI), fl4Mat);
   apseFl.rotation.x = -Math.PI / 2; apseFl.position.set(0, 0.004, -84); addStatic(apseFl);
-  // Royal crimson-velvet runner carpet leading to the rose-heart centerpiece
-  const runner = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 13.5), mat(0x6b1a30, 0.92));
-  runner.rotation.x = -Math.PI / 2; runner.position.set(0, 0.014, -78.2); addStatic(runner);
-  [-1.32, 1.32].forEach((x) => {
+
+  // Theatre plush aisle carpet & subtle ambient floor edge lights
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 13.5), mat(0x561426, 0.92));
+  runner.rotation.x = -Math.PI / 2; runner.position.set(0, 0.014, -79.2); addStatic(runner);
+  [-2.85, 2.85].forEach((x) => {
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 13.5), goldMat);
-    edge.rotation.x = -Math.PI / 2; edge.position.set(x, 0.016, -78.2); addStatic(edge);
+    edge.rotation.x = -Math.PI / 2; edge.position.set(x, 0.016, -79.2); addStatic(edge);
   });
-  B(18.6, 0.3, 24, 0, 8.4, -82, roseWall);
-  wallWithDoor(0, -71, 18.4, 8.2, 4.4, 4.4, 0, roseWall);
-  B(0.35, 8.2, 13.4, -9.1, 4.1, -77.5, roseWall);
-  B(0.35, 8.2, 13.4, 9.1, 4.1, -77.5, roseWall);
+
+  B(18.6, 0.3, 24, 0, 8.4, -82, theatreWall);
+  wallWithDoor(0, -71, 18.4, 8.2, 4.4, 4.4, 0, theatreWall);
+  B(0.35, 8.2, 13.4, -9.1, 4.1, -77.5, theatreWall);
+  B(0.35, 8.2, 13.4, 9.1, 4.1, -77.5, theatreWall);
   wallTrim(-8.9, -77.5, 13, Math.PI / 2, goldMat, goldMat, 8.2);
   wallTrim(8.9, -77.5, 13, -Math.PI / 2, goldMat, goldMat, 8.2);
-  buildCurvedWall(0, -84, 9.1, 0.35, Math.PI, Math.PI * 2, 8.2, roseWall, 28);
+  buildCurvedWall(0, -84, 9.1, 0.35, Math.PI, Math.PI * 2, 8.2, theatreWall, 28);
   [-6.8, 6.8].forEach((x) => [-75, -81].forEach((z) => {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 8.1, 16), goldMat);
     col.position.set(x, 4.05, z); addStatic(col);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.26, 0.25, 16), goldMat);
     cap.position.set(x, 8.0, z); addStatic(cap);
   }));
-  const halo1 = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.08, 8, 32), coveLedMat);
-  halo1.rotation.x = Math.PI / 2; halo1.position.set(0, 6.8, -81); addStatic(halo1);
-  const halo2 = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.06, 8, 28), goldMat);
-  halo2.rotation.x = Math.PI / 2; halo2.position.set(0, 6.3, -81); addStatic(halo2);
-  sculpturePedestal(0, -86.5, 'heart');
-  // Scattered romantic 3D rose petals around the heart sculpture plinth
-  const petalMat = mat(0xc81c3e, 0.6);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2, r = 0.88 + (i % 3) * 0.28;
-    const pt = new THREE.Mesh(new THREE.CircleGeometry(0.06, 6), petalMat);
-    pt.rotation.x = -Math.PI / 2; pt.position.set(Math.cos(a) * r, 0.02, -86.5 + Math.sin(a) * r);
-    addStatic(pt);
+  // Soft theatre ceiling cove ring
+  const halo1 = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.07, 8, 32), coveLedMat);
+  halo1.rotation.x = Math.PI / 2; halo1.position.set(0, 7.6, -80.2); addStatic(halo1);
+
+  // Theatre Stage, Velvet Curtains & Big Cinema Screen (at North end z = -89.8, facing +Z)
+  const stage = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.46, 2.8), darkWalnut);
+  stage.position.set(0, 0.23, -89.6); addStatic(stage);
+  const stageTrim = new THREE.Mesh(new THREE.BoxGeometry(13.3, 0.08, 2.86), goldMat);
+  stageTrim.position.set(0, 0.46, -89.6); addStatic(stageTrim);
+  for (let x = -5.4; x <= 5.4; x += 1.8) {
+    const flamp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.1, 10), warmGlowMat);
+    flamp.position.set(x, 0.52, -88.35); addStatic(flamp);
   }
-  velvetStanchion(-1.2, -85.2, 1.2, -85.2);
-  museumBench(0, -78, Math.PI / 2, 0x5b182d);
+  // Big Cinema Screen Frame + Velvet Curtains
+  const screenBorder = new THREE.Mesh(new THREE.BoxGeometry(10.6, 5.4, 0.18), darkMetal);
+  screenBorder.position.set(0, 3.65, -90.4); addStatic(screenBorder);
+  const screenDefaultTex = (() => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(512, 240, 30, 512, 256, 560);
+    gr.addColorStop(0, '#3e1a2d'); gr.addColorStop(0.55, '#1b0f1c'); gr.addColorStop(1, '#0c0810');
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+    g.strokeStyle = 'rgba(209,167,75,0.65)'; g.lineWidth = 5; g.strokeRect(26, 26, 972, 460);
+    g.fillStyle = '#ffe9f0'; g.font = 'italic 54px Georgia'; g.textAlign = 'center';
+    g.fillText('Our Memories Theatre', 512, 232);
+    g.fillStyle = 'rgba(243,233,220,0.78)'; g.font = '26px Georgia';
+    g.fillText('Sit together on the sofa to watch our photos & videos', 512, 294);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenDefaultTex });
+  const bigScreen = new THREE.Mesh(new THREE.PlaneGeometry(10.1, 4.95), screenMat);
+  bigScreen.position.set(0, 3.65, -90.29); addStatic(bigScreen);
+
+  const curtainMat = new THREE.MeshPhysicalMaterial({ color: 0x6b1228, roughness: 0.82, sheen: 0.5, sheenColor: new THREE.Color(0xc84568) });
+  [-1, 1].forEach((s) => {
+    for (let k = 0; k < 4; k++) {
+      const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 6.2, 12), curtainMat);
+      fold.position.set(s * (5.3 + k * 0.36), 3.6, -90.05 + (k % 2) * 0.08);
+      addStatic(fold);
+    }
+  });
+  const valence = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.85, 0.35), curtainMat);
+  valence.position.set(0, 6.55, -89.95); addStatic(valence);
+
+  // Central Plush Velvet Loveseat Sofa (at (0, -80.2), facing North -Z toward the big screen!)
+  const sofaGroup = new THREE.Group();
+  sofaGroup.position.set(0, 0, -80.2);
+  const sofaVelvet = new THREE.MeshPhysicalMaterial({ color: 0x6f1932, roughness: 0.78, sheen: 0.45, sheenColor: new THREE.Color(0xc45878) });
+  const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.16, 1.0), darkWalnut);
+  sofaBase.position.y = 0.20;
+  [-1.16, 1.16].forEach((lx) => [-0.38, 0.38].forEach((lz) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.025, 0.14, 10), goldMat);
+    leg.position.set(lx, 0.07, lz); sofaGroup.add(leg);
+  }));
+  const seatL = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.24, 0.86), sofaVelvet);
+  seatL.position.set(-0.58, 0.40, -0.04);
+  const seatR = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.24, 0.86), sofaVelvet);
+  seatR.position.set(0.58, 0.40, -0.04);
+  const backrest = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.72, 0.24), sofaVelvet);
+  backrest.position.set(0, 0.76, 0.36); backrest.rotation.x = 0.14;
+  [-1.22, 1.22].forEach((ax) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 0.96), sofaVelvet);
+    arm.position.set(ax, 0.56, 0);
+    const armRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.96, 14), sofaVelvet);
+    armRoll.rotation.x = Math.PI / 2; armRoll.position.set(ax, 0.84, 0);
+    sofaGroup.add(arm, armRoll);
+  });
+  [-0.95, 0.95].forEach((px, idx) => {
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.14), mat(0xd8b978, 0.75));
+    pillow.position.set(px, 0.65, 0.14); pillow.rotation.set(-0.25, idx ? -0.35 : 0.35, idx ? 0.15 : -0.15);
+    sofaGroup.add(pillow);
+  });
+  sofaGroup.add(sofaBase, seatL, seatR, backrest);
+  addStatic(sofaGroup);
+
   oliveTreePlanter(-7.4, -72.5);
   oliveTreePlanter(7.4, -72.5);
+
+  const THEATRE_SOFA = {
+    x: 0, z: -80.2,
+    boySeat: { x: 0.24, z: -80.32, ry: Math.PI },
+    girlSeat: { x: -0.24, z: -80.32, ry: Math.PI }
+  };
 
   // ---------- Lighting (Optimized: Hemisphere + Key Dir + 2 Dynamic Room Lights) ----------
   scene.add(new THREE.HemisphereLight(0xfff4e6, 0x3a2e38, 1.08));
@@ -834,7 +904,7 @@ export function buildMuseum(scene) {
     ...[0.7, 1.57, 2.44, -2.44, -1.57, -0.7].map((a) => [
       21 + Math.cos(a) * 10.72, -61 + Math.sin(a) * 10.72, Math.atan2(-Math.cos(a), -Math.sin(a))
     ]),
-    [-8.85, -75, h], [-8.85, -80.5, h], [8.85, -75, -h], [8.85, -80.5, -h], [-4.8, -91.4, 0.52], [4.8, -91.4, -0.52]
+    [-8.85, -75, h], [-8.85, -80.5, h], [8.85, -75, -h], [8.85, -80.5, -h], [-7.4, -87.4, 0.62], [7.4, -87.4, -0.62]
   ];
 
   const slots = slotDefs.map(([x, z, ry], idx) => ({ x, z, ry, room: (idx / 6) | 0 }));
@@ -917,7 +987,28 @@ export function buildMuseum(scene) {
     return new THREE.CanvasTexture(c);
   }
 
+  let theatreSlides = [], slideIdx = 0, slideTimer = 0;
+  function showTheatreSlide(idx) {
+    if (!theatreSlides.length) {
+      screenMat.map = screenDefaultTex;
+      bigScreen.scale.set(1, 1, 1);
+      screenMat.needsUpdate = true;
+      return;
+    }
+    const sl = theatreSlides[idx % theatreSlides.length];
+    if (sl && sl.photo && sl.photo.material && sl.photo.material.map) {
+      screenMat.map = sl.photo.material.map;
+      const sx = sl.photo.scale.x, sy = sl.photo.scale.y;
+      const aspect = (sx * 3.66) / Math.max(0.1, sy * 2.66);
+      const w = aspect > 10.1 / 4.95 ? 10.1 : 4.95 * aspect;
+      const h = aspect > 10.1 / 4.95 ? 10.1 / aspect : 4.95;
+      bigScreen.scale.set(w / 10.1, h / 4.95, 1);
+      screenMat.needsUpdate = true;
+    }
+  }
+
   function applyFrames(frames) {
+    theatreSlides = [];
     slots.forEach((s, i) => {
       const f = frames[i];
       s.caption = f ? f.caption : '';
@@ -930,8 +1021,10 @@ export function buildMuseum(scene) {
         const h = a > 3.66 / 2.66 ? 3.66 / a : 2.66;
         s.photo.scale.set(w / 3.66, h / 2.66, 1);
         m.map = tex; m.color.set(0xffffff); m.needsUpdate = true;
+        if (theatreSlides.includes(s) && theatreSlides[slideIdx % theatreSlides.length] === s) showTheatreSlide(slideIdx);
       };
       if (!f) { m.map = s.defaultTex; m.color.set(0xffffff); m.needsUpdate = true; s.photo.scale.set(1, 1, 1); return; }
+      theatreSlides.push(s);
       const file = f.file || f.image, type = f.type || 'image';
       if (type === 'note') setTex(noteTex(f.text || ''), 4 / 3);
       else if (type === 'video') {
@@ -941,6 +1034,8 @@ export function buildMuseum(scene) {
         v.addEventListener('loadedmetadata', () => setTex(new THREE.VideoTexture(v), v.videoWidth / v.videoHeight));
       } else loader.load('/uploads/' + file, (t) => setTex(t, t.image.width / t.image.height));
     });
+    slideIdx = 0; slideTimer = 0;
+    showTheatreSlide(0);
   }
 
   // ---------- Exact Walkable Area & Curved Collision Math ----------
@@ -959,8 +1054,8 @@ export function buildMuseum(scene) {
     { type: 'box', x: 21, z: -19, hw: 1.3, hd: 0.55 },
     { type: 'circle', x: 42, z: -40, r: 1.65 },
     { type: 'circle', x: 21, z: -61, r: 2.15 },
-    { type: 'circle', x: 0, z: -86.5, r: 1.15 },
-    { type: 'box', x: 0, z: -78, hw: 0.55, hd: 1.3 }
+    { type: 'box', x: 0, z: -80.2, hw: 1.42, hd: 0.6 },
+    { type: 'box', x: 0, z: -89.8, hw: 7.2, hd: 1.8 }
   ];
 
   function inBend(x, z, cx, cz, a0, a1, pad = 0.55) {
@@ -1043,6 +1138,14 @@ export function buildMuseum(scene) {
     nearLightA.position.z += (rA.cz - nearLightA.position.z) * Math.min(1, dt * 4);
     nearLightB.position.x += (rB.cx - nearLightB.position.x) * Math.min(1, dt * 4);
     nearLightB.position.z += (rB.cz - nearLightB.position.z) * Math.min(1, dt * 4);
+    if (theatreSlides.length > 1) {
+      slideTimer += dt;
+      if (slideTimer > 5.5) {
+        slideTimer = 0;
+        slideIdx = (slideIdx + 1) % theatreSlides.length;
+        showTheatreSlide(slideIdx);
+      }
+    }
   }
 
   const makeAvatar = (female, name) => {
@@ -1053,7 +1156,7 @@ export function buildMuseum(scene) {
   const animate = (av, speed, dt) => animateSculpted(av, speed, dt);
 
   return {
-    rooms, slots, applyFrames, makeAvatar, animate,
+    rooms, slots, THEATRE_SOFA, applyFrames, makeAvatar, animate,
     clampWalk, clampCamera, getRoomAt, updateMuseum
   };
 }

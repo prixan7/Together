@@ -263,7 +263,11 @@ export function modelAvatar(gender, name) {
     hugPartnerH: 1.72,
     handHoldBlend: 0,
     handSide: 0,
+    handSwingPhase: 0,
     handTargetWorld: null,
+    sitting: false, // false | 'upright' | 'lean'
+    sitBlend: 0,
+    sitPartnerPresent: false,
     blinkTimer: 1.5 + Math.random() * 3,
     hips: o.getObjectByName('Hips'),
     spine: o.getObjectByName('Spine'),
@@ -419,13 +423,80 @@ export function animateModel(g, speed, dt) {
     solveArmIK(r.leftArm, r.leftFore, r.leftHand, lTarget, lPole, hugB);
   }
 
-  // 3) Real Hand-Holding IK (clasps partner's hand at hip level)
-  if (r.handHoldBlend > 0.02 && r.handSide !== 0 && r.handTargetWorld && kb < 0.1 && hugB < 0.1) {
-    _pole.copy(_fwd).multiplyScalar(-0.75).addScaledVector(_up, -0.25).addScaledVector(_right, r.handSide * 0.35).normalize();
-    if (r.handSide < 0) {
-      solveArmIK(r.leftArm, r.leftFore, r.leftHand, r.handTargetWorld, _pole, r.handHoldBlend);
+  // 3) Theatre Sofa Seated Pose ('upright' boy, 'lean' girl resting head on his shoulder)
+  const wantSit = r.sitting ? 1 : 0;
+  if (!r.sitting) r.sitBlend = 0;
+  else r.sitBlend += (wantSit - r.sitBlend) * Math.min(1, dt * 6);
+  const sb = r.sitBlend;
+  if (sb > 0.02 && kb < 0.1 && hugB < 0.1) {
+    if (r.hips) r.hips.position.y -= 0.44 * sb;
+    rotateBoneWorld(r.leftUpLeg, _right, 1.42 * sb);
+    rotateBoneWorld(r.leftLeg, _right, -1.42 * sb);
+    rotateBoneWorld(r.leftFoot, _right, 0.10 * sb);
+    rotateBoneWorld(r.rightUpLeg, _right, 1.42 * sb);
+    rotateBoneWorld(r.rightLeg, _right, -1.42 * sb);
+    rotateBoneWorld(r.rightFoot, _right, 0.10 * sb);
+    if (r.sitting === 'lean') {
+      // Girl leans tenderly right onto his shoulder & rests her head
+      rotateBoneWorld(r.spine, _fwd, 0.14 * sb);
+      rotateBoneWorld(r.spine1, _fwd, 0.14 * sb);
+      rotateBoneWorld(r.neck, _fwd, 0.10 * sb);
+      rotateBoneWorld(r.head, _fwd, 0.18 * sb);
+      rotateBoneWorld(r.head, _right, -0.06 * sb);
+      rotateBoneWorld(r.spine, _right, -0.08 * sb);
+      g.updateMatrixWorld(true);
+      // Right hand rests gently on his arm/lap
+      const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.28).addScaledVector(_right, 0.18);
+      lapR.y = 0.72;
+      const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.5).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+      solveArmIK(r.rightArm, r.rightFore, r.rightHand, lapR, pR, sb);
+      const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.25).addScaledVector(_right, -0.10);
+      lapL.y = 0.62;
+      const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+      solveArmIK(r.leftArm, r.leftFore, r.leftHand, lapL, pL, sb);
     } else {
-      solveArmIK(r.rightArm, r.rightFore, r.rightHand, r.handTargetWorld, _pole, r.handHoldBlend);
+      // Boy reclines comfortably, tilts slightly toward her, and drapes left arm around her if seated beside him
+      rotateBoneWorld(r.spine, _right, -0.14 * sb);
+      if (r.sitPartnerPresent) {
+        rotateBoneWorld(r.head, _fwd, -0.08 * sb);
+        rotateBoneWorld(r.head, _up, -0.12 * sb);
+      }
+      g.updateMatrixWorld(true);
+      if (r.sitPartnerPresent) {
+        const armAround = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, -0.02).addScaledVector(_right, -0.48);
+        armAround.y = r.targetH * 0.56;
+        const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.7).addScaledVector(_up, 0.1).normalize();
+        solveArmIK(r.leftArm, r.leftFore, r.leftHand, armAround, pL, sb);
+      } else {
+        const lapL = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.26).addScaledVector(_right, -0.16);
+        lapL.y = 0.64;
+        const pL = new THREE.Vector3().copy(_right).multiplyScalar(-0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+        solveArmIK(r.leftArm, r.leftFore, r.leftHand, lapL, pL, sb);
+      }
+      const lapR = new THREE.Vector3().copy(g.position).addScaledVector(_fwd, 0.26).addScaledVector(_right, 0.16);
+      lapR.y = 0.64;
+      const pR = new THREE.Vector3().copy(_right).multiplyScalar(0.6).addScaledVector(_fwd, -0.4).addScaledVector(_up, -0.5).normalize();
+      solveArmIK(r.rightArm, r.rightFore, r.rightHand, lapR, pR, sb);
+    }
+  }
+
+  // 4) Natural Synchronized Hand-Holding IK (clasps & gently swings in sync while walking)
+  if (r.handHoldBlend > 0.02 && r.handSide !== 0 && r.handTargetWorld && kb < 0.1 && hugB < 0.1 && sb < 0.1) {
+    if (mv) r.handSwingPhase += dt * Math.max(2.5, speed * 1.9);
+    else r.handSwingPhase += dt * 1.1;
+    const swing = Math.sin(r.handSwingPhase) * (mv ? 0.085 : 0.015);
+    _target.copy(r.handTargetWorld).addScaledVector(_fwd, swing);
+    _target.y += Math.abs(Math.cos(r.handSwingPhase)) * (mv ? 0.025 : 0.004);
+    r.fingerBones.forEach((fb) => {
+      if ((r.handSide < 0 && fb.name.startsWith('Left')) || (r.handSide > 0 && fb.name.startsWith('Right'))) {
+        fb.rotation.z += (r.handSide < 0 ? 0.42 : -0.42) * r.handHoldBlend;
+      }
+    });
+    _pole.copy(_fwd).multiplyScalar(-0.85).addScaledVector(_up, -0.45).addScaledVector(_right, r.handSide * 0.24).normalize();
+    if (r.handSide < 0) {
+      solveArmIK(r.leftArm, r.leftFore, r.leftHand, _target, _pole, r.handHoldBlend);
+    } else {
+      solveArmIK(r.rightArm, r.rightFore, r.rightHand, _target, _pole, r.handHoldBlend);
     }
   }
 }

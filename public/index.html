@@ -32,47 +32,46 @@
   #cap{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);max-width:min(540px,86vw);padding:11px 18px;background:rgba(14,12,16,.86);border:1px solid #b8923e;border-radius:10px;font-size:17px;font-style:italic;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3}
   #cap.on{opacity:1}
 
-  #topBtns{position:fixed;top:12px;right:12px;z-index:4;display:flex;gap:8px}
-  .pill{padding:7px 12px;background:rgba(14,12,16,.72);border:1px solid #b8923e;color:#f3e9dc;font:inherit;font-size:13px;cursor:pointer;border-radius:18px;backdrop-filter:blur(4px)}
-  .pill:active{transform:scale(.96)}
+  /* Top-right 3-dot menu button & dropdown */
+  #menuWrap{position:fixed;top:12px;right:12px;z-index:6}
+  #menuBtn{width:42px;height:42px;border-radius:50%;background:rgba(14,12,16,.52);border:1px solid rgba(184,146,62,.7);color:#f3e9dc;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);padding:0}
+  #menuBtn:active{transform:scale(.94)}
+  #topMenu{position:absolute;top:48px;right:0;min-width:155px;background:rgba(16,13,18,.92);border:1px solid rgba(184,146,62,.65);border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.55)}
+  .mitem{padding:8px 12px;background:transparent;border:0;color:#f3e9dc;font:inherit;font-size:13px;text-align:left;cursor:pointer;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .mitem:hover,.mitem:active{background:rgba(184,146,62,.25)}
+  .mzoom{display:flex;gap:4px}
+  .mzoom .mitem{flex:1;justify-content:center;background:rgba(255,255,255,.06)}
 
-  /* Romantic action bar */
-  #loveBar{position:fixed;bottom:16px;right:14px;z-index:4;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-  .lbtn{display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:24px;border:1px solid #d4899b;background:rgba(42,16,26,.82);color:#ffeef2;font:inherit;font-size:14px;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.4);transition:transform .12s,background .2s,border-color .2s}
-  .lbtn:active{transform:scale(.94)}
-  .lbtn.active{background:linear-gradient(135deg,#b52f54,#d95f7c);border-color:#ffd0dc;color:#fff}
-  .lbtn:disabled{opacity:.5;cursor:default}
+  /* Circular romantic action buttons */
+  #loveBar{position:fixed;bottom:16px;right:14px;z-index:4;display:flex;gap:10px;align-items:center}
+  .cbtn{width:48px;height:48px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid rgba(229,163,180,.72);background:rgba(36,14,24,.45);color:#ffeef2;font-size:20px;cursor:pointer;backdrop-filter:blur(4px);box-shadow:0 4px 14px rgba(0,0,0,.38);transition:transform .12s,background .2s,border-color .2s}
+  .cbtn:active{transform:scale(.92)}
+  .cbtn.active{background:linear-gradient(135deg,rgba(181,47,84,.88),rgba(217,95,124,.88));border-color:#ffd0dc;color:#fff}
+  .cbtn.near{border-color:#ffd89b;box-shadow:0 0 14px rgba(215,175,90,.55)}
 
-  /* On-screen phone movement D-Pad keys */
-  #dpad{position:fixed;bottom:18px;left:16px;z-index:4;display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px}
-  #dpad.off{display:none}
-  .kbtn{display:flex;align-items:center;justify-content:center;border-radius:14px;border:1px solid rgba(184,146,62,.65);background:rgba(18,15,20,.65);color:#f3e9dc;font-size:20px;font-family:system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(5px);box-shadow:0 3px 10px rgba(0,0,0,.45);touch-action:none}
-  .kbtn.on{background:rgba(184,146,62,.85);color:#14100f;transform:scale(.94)}
-  .k-up{grid-column:2;grid-row:1}
-  .k-left{grid-column:1;grid-row:2}
-  .k-down{grid-column:2;grid-row:3}
-  .k-right{grid-column:3;grid-row:2}
+  /* Transparent circular virtual joystick */
+  #joyBase{position:fixed;bottom:18px;left:18px;z-index:4;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.06);border:1.5px solid rgba(209,167,75,.45);backdrop-filter:blur(2px);touch-action:none;display:flex;align-items:center;justify-content:center}
+  #joyBase.off{display:none}
+  #joyKnob{width:42px;height:42px;border-radius:50%;background:rgba(209,167,75,.36);border:1px solid rgba(255,236,190,.65);pointer-events:none;transform:translate(0px,0px);transition:transform .04s linear}
 
   #help{position:fixed;bottom:12px;left:14px;font-size:12px;opacity:.65;pointer-events:none;text-shadow:0 1px 4px #000}
-  #rotateHint{display:none;position:fixed;bottom:188px;left:50%;transform:translateX(-50%);z-index:5;padding:8px 14px;border-radius:18px;background:rgba(18,15,20,.88);border:1px solid #b8923e;color:#f3e9dc;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+  #rotateHint{display:none;position:fixed;bottom:146px;left:50%;transform:translateX(-50%);z-index:5;padding:7px 14px;border-radius:18px;background:rgba(18,15,20,.72);border:1px solid #b8923e;color:#f3e9dc;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
   @media (pointer:coarse),(max-width:860px){
     #help{display:none}
-    #cap{bottom:192px}
-    #loveBar{bottom:16px;right:12px;max-width:calc(100vw - 190px)}
-    .lbtn{padding:8px 11px;font-size:13px}
+    #cap{bottom:144px}
   }
   @media (pointer:coarse) and (orientation:portrait){
     #rotateHint{display:block}
   }
   @media (max-height:540px){
-    #dpad{bottom:10px;left:12px;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px}
-    .kbtn{font-size:17px;border-radius:11px}
-    #loveBar{bottom:10px;right:10px;gap:6px}
-    .lbtn{padding:7px 10px;font-size:12px}
+    #joyBase{bottom:12px;left:14px;width:96px;height:96px}
+    #joyKnob{width:36px;height:36px}
+    #loveBar{bottom:12px;right:12px;gap:8px}
+    .cbtn{width:44px;height:44px;font-size:18px}
     #hud{top:8px;left:10px;padding:4px 10px;font-size:12px}
-    #topBtns{top:8px;right:10px;gap:5px}
-    .pill{padding:5px 9px;font-size:12px}
-    #cap{bottom:64px;font-size:14px;padding:7px 14px}
+    #menuWrap{top:8px;right:10px}
+    #menuBtn{width:38px;height:38px;font-size:18px}
+    #cap{bottom:68px;font-size:14px;padding:7px 14px}
   }
   #msg{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0e0c10;font-size:20px}
   #msg.hide{display:none}
@@ -112,28 +111,31 @@
 <div id="loveToast"></div>
 <div id="cap"></div>
 
-<div id="topBtns">
-  <button class="pill" id="zOut" title="Zoom out">－</button>
-  <button class="pill" id="zIn" title="Zoom in">＋</button>
-  <button class="pill" id="fsBtn" title="Fullscreen">⛶</button>
-  <button class="pill" id="kToggle">Keys</button>
-  <button class="pill" id="snd">Sound on</button>
-  <button class="pill" id="leaveBtn" hidden>Leave</button>
+<div id="menuWrap">
+  <button id="menuBtn" aria-label="Menu" title="Menu">⋮</button>
+  <div id="topMenu" hidden>
+    <button class="mitem" id="kToggle"><span>Joystick</span><span id="joyState">Off</span></button>
+    <button class="mitem" id="snd"><span>Sound</span><span id="sndState">On</span></button>
+    <div class="mzoom">
+      <button class="mitem" id="zOut" title="Zoom out">－</button>
+      <button class="mitem" id="zIn" title="Zoom in">＋</button>
+    </div>
+    <button class="mitem" id="fsBtn"><span>Fullscreen</span><span>⛶</span></button>
+    <button class="mitem" id="leaveBtn" hidden><span>Leave</span><span>↪</span></button>
+  </div>
 </div>
 <button id="rotateHint" hidden>Rotate horizontal · Tap for Fullscreen ⛶</button>
 
-<div id="dpad" class="off">
-  <button class="kbtn k-up" data-k="up" aria-label="Forward">▲</button>
-  <button class="kbtn k-left" data-k="left" aria-label="Left">◀</button>
-  <button class="kbtn k-right" data-k="right" aria-label="Right">▶</button>
-  <button class="kbtn k-down" data-k="down" aria-label="Backward">▼</button>
+<div id="joyBase" class="off">
+  <div id="joyKnob"></div>
 </div>
 
 <div id="loveBar" hidden>
-  <button class="lbtn" id="btnHand">🤝 Hold Hands</button>
-  <button class="lbtn" id="btnRose">🌹 Give Rose</button>
-  <button class="lbtn" id="btnHug">🤗 Hug</button>
-  <button class="lbtn" id="btnHeart">♥ Heart</button>
+  <button class="cbtn" id="btnHand" title="Hold Hands" aria-label="Hold Hands">🤝</button>
+  <button class="cbtn" id="btnRose" title="Give Rose" aria-label="Give Rose">🌹</button>
+  <button class="cbtn" id="btnHug" title="Hug" aria-label="Hug">🤗</button>
+  <button class="cbtn" id="btnSit" title="Sit on Theatre Sofa" aria-label="Sit">🛋️</button>
+  <button class="cbtn" id="btnHeart" title="Send Heart" aria-label="Heart">♥</button>
 </div>
 
 <div id="help">WASD / arrows to walk · drag to look</div>
@@ -167,7 +169,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const { rooms, slots, applyFrames, makeAvatar, animate, clampWalk, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
+const { rooms, slots, THEATRE_SOFA, applyFrames, makeAvatar, animate, clampWalk, clampCamera, getRoomAt, updateMuseum } = buildMuseum(scene);
 // Lightweight PBR environment map for realistic floor, marble, glass & brass reflections
 const pm = new THREE.PMREMGenerator(renderer);
 scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -220,11 +222,16 @@ function chime(notes = [523.25, 659.25, 783.99, 1046.5]) {
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.95);
   });
 }
-$('snd').onclick = () => {
+$('snd').onclick = (e) => {
+  e.stopPropagation();
   if (!ac) return;
-  if (ac.state === 'running') { ac.suspend(); $('snd').textContent = 'Sound off'; }
-  else { ac.resume(); $('snd').textContent = 'Sound on'; }
+  if (ac.state === 'running') { ac.suspend(); $('sndState').textContent = 'Off'; }
+  else { ac.resume(); $('sndState').textContent = 'On'; }
 };
+$('menuBtn').onclick = (e) => { e.stopPropagation(); $('topMenu').hidden = !$('topMenu').hidden; };
+addEventListener('pointerdown', (e) => {
+  if (!$('topMenu').hidden && !$('menuWrap').contains(e.target)) $('topMenu').hidden = true;
+});
 
 // ---------- Floating 3D Hearts & Rose Petals ----------
 const particles = [];
@@ -346,7 +353,7 @@ const msg = (t) => { $('msg').textContent = t; $('msg').classList.remove('hide')
 function addOther(p) {
   if (p.id === myId || others[p.id]) return;
   const av = spawn(p); av.position.set(p.x, 0, p.z); av.rotation.y = p.ry ?? Math.PI;
-  others[p.id] = { av, name: p.name, tx: p.x, tz: p.z, try: p.ry ?? Math.PI, lastActive: 0 };
+  others[p.id] = { av, name: p.name, gender: p.gender, tx: p.x, tz: p.z, try: p.ry ?? Math.PI, lastActive: 0 };
   setStatus();
 }
 function setStatus() {
@@ -357,13 +364,48 @@ function setStatus() {
 }
 function updateLoveUI() {
   const btn = $('btnHand');
-  if (holdingHands) {
-    btn.classList.add('active');
-    btn.textContent = '💕 Let Go';
-  } else {
-    btn.classList.remove('active');
-    btn.textContent = '🤝 Hold Hands';
-  }
+  btn.classList.toggle('active', holdingHands);
+  btn.title = holdingHands ? 'Let Go' : 'Hold Hands';
+  const sitBtn = $('btnSit');
+  const amSeated = !!(mine && mine.rig && mine.rig.sitting);
+  sitBtn.classList.toggle('active', amSeated);
+}
+
+function applySeatedState(seatedIds = []) {
+  const activeSet = new Set(seatedIds);
+  const all = [];
+  if (mine) all.push({ id: myId, gender: myGender, rig: mine.rig, isMe: true });
+  for (const [id, o] of Object.entries(others)) all.push({ id, gender: o.gender || 'm', rig: o.av.rig, o, isMe: false });
+  const sittingList = all.filter((x) => activeSet.has(x.id));
+  const twoSitting = sittingList.length >= 2;
+
+  all.forEach((p) => {
+    if (!p.rig) return;
+    if (!activeSet.has(p.id)) {
+      p.rig.sitting = false;
+      p.rig.sitPartnerPresent = false;
+      return;
+    }
+    // Determine seat role: boy upright on right, girl leaning on left (or order if same gender)
+    let isLean = p.gender === 'f';
+    if (twoSitting && sittingList[0].gender === sittingList[1].gender) {
+      isLean = sittingList[1].id === p.id;
+    }
+    p.rig.sitting = isLean ? 'lean' : 'upright';
+    p.rig.sitPartnerPresent = twoSitting;
+    p.rig.roseTimer = 0; p.rig.roseKneelBlend = 0; p.rig.roseRole = 'none';
+    if (p.rig.rose) p.rig.rose.visible = false;
+    p.rig.hugTimer = 0; p.rig.hugBlend = 0;
+
+    const seat = isLean ? THEATRE_SOFA.girlSeat : THEATRE_SOFA.boySeat;
+    if (p.isMe) {
+      me.x = seat.x; me.z = seat.z; me.ry = seat.ry;
+      holdingHands = false;
+    } else if (p.o) {
+      p.o.tx = seat.x; p.o.tz = seat.z; p.o.try = seat.ry;
+    }
+  });
+  updateLoveUI();
 }
 
 async function start(name, g, saved = null) {
@@ -404,6 +446,7 @@ async function start(name, g, saved = null) {
       applyFrames(d.frames);
       Object.values(d.players).forEach(addOther);
       holdingHands = !!(d.handPair && d.handPair.includes(myId));
+      if (d.seated && d.seated.length) applySeatedState(d.seated);
       setStatus();
       $('msg').classList.add('hide');
       $('loveBar').hidden = false;
@@ -501,16 +544,26 @@ async function start(name, g, saved = null) {
     spawnParticles(target.x, 1.7, target.z, 'heart', 10);
     if (from !== myId) showLoveToast(`♥ ${senderName} sent you love!`);
   });
+  socket.on('sit', ({ seated: seatedIds, by, name: byName }) => {
+    applySeatedState(seatedIds || []);
+    if (by === myId && mine && mine.rig && mine.rig.sitting) {
+      chime([440, 554.37, 659.25]);
+      showLoveToast('🛋️ Seated together in Memories Theatre');
+    } else if (by && by !== myId && (seatedIds || []).includes(by)) {
+      showLoveToast(`🛋️ ${byName} sat on the theatre sofa`);
+    }
+  });
   socket.on('cancelPose', ({ from }) => {
     if (mine && mine.rig) {
       mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
-      if (from === myId) { mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none'; }
+      if (from === myId) { mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none'; mine.rig.sitting = false; mine.rig.sitBlend = 0; }
     }
     const partner = Object.values(others)[0];
     if (partner && partner.av.rig) {
       partner.av.rig.hugTimer = 0; partner.av.rig.hugBlend = 0;
-      if (from !== myId) { partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; partner.av.rig.roseRole = 'none'; }
+      if (from !== myId) { partner.av.rig.roseTimer = 0; partner.av.rig.roseKneelBlend = 0; partner.av.rig.roseRole = 'none'; partner.av.rig.sitting = false; partner.av.rig.sitBlend = 0; }
     }
+    updateLoveUI();
   });
 }
 
@@ -539,32 +592,54 @@ $('btnHug').onclick = (e) => {
   if (dist > 4.6) { showLoveToast(`Walk closer to ${partner.name} to hug (${dist.toFixed(1)}m away)`); return; }
   socket.emit('hug');
 };
+$('btnSit').onclick = (e) => {
+  e.stopPropagation();
+  if (!socket) return;
+  const amSeated = !!(mine && mine.rig && mine.rig.sitting);
+  const d = Math.hypot(me.x - THEATRE_SOFA.x, me.z - THEATRE_SOFA.z);
+  if (!amSeated && d > 7.5) {
+    showLoveToast('Walk to the sofa in Memories Theatre to sit');
+    return;
+  }
+  socket.emit('sit', { active: !amSeated });
+};
 $('btnHeart').onclick = (e) => { e.stopPropagation(); if (socket) socket.emit('heart'); };
 
-// ---------- Controls: Desktop Keyboard + Phone D-Pad Keys + Drag Look ----------
+// ---------- Controls: Desktop Keyboard + Transparent Circular Joystick + Drag Look ----------
 const keys = {};
 addEventListener('keydown', (e) => { keys[e.code] = true; });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-const touchKeys = { up: false, down: false, left: false, right: false };
+const joyVec = { x: 0, y: 0 };
 const isTouchDevice = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 || innerWidth < 860;
-const dpadEl = $('dpad');
-if (isTouchDevice) dpadEl.classList.remove('off');
-$('kToggle').onclick = (e) => { e.stopPropagation(); dpadEl.classList.toggle('off'); };
+const joyBase = $('joyBase'), joyKnob = $('joyKnob');
+const syncJoyLabel = () => { $('joyState').textContent = joyBase.classList.contains('off') ? 'Off' : 'On'; };
+if (isTouchDevice) joyBase.classList.remove('off');
+syncJoyLabel();
+$('kToggle').onclick = (e) => { e.stopPropagation(); joyBase.classList.toggle('off'); syncJoyLabel(); $('topMenu').hidden = true; };
 
-document.querySelectorAll('.kbtn').forEach((btn) => {
-  const k = btn.dataset.k;
-  const setK = (on, e) => {
-    if (e) { e.preventDefault(); e.stopPropagation(); }
-    touchKeys[k] = on;
-    btn.classList.toggle('on', on);
-  };
-  btn.addEventListener('pointerdown', (e) => { try { btn.setPointerCapture(e.pointerId); } catch {} setK(true, e); });
-  btn.addEventListener('pointerup', (e) => setK(false, e));
-  btn.addEventListener('pointercancel', (e) => setK(false, e));
-  btn.addEventListener('touchcancel', (e) => setK(false, e));
-  btn.addEventListener('lostpointercapture', () => setK(false));
+let joyPtr = null;
+const updateJoy = (cx, cy) => {
+  const rect = joyBase.getBoundingClientRect();
+  const maxR = rect.width * 0.36;
+  let dx = cx - (rect.left + rect.width / 2);
+  let dy = cy - (rect.top + rect.height / 2);
+  const d = Math.hypot(dx, dy);
+  if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+  joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  joyVec.x = dx / maxR;
+  joyVec.y = dy / maxR;
+};
+const resetJoy = () => { joyPtr = null; joyVec.x = 0; joyVec.y = 0; joyKnob.style.transform = 'translate(0px,0px)'; };
+joyBase.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  try { joyBase.setPointerCapture(e.pointerId); } catch {}
+  joyPtr = e.pointerId; updateJoy(e.clientX, e.clientY);
 });
+joyBase.addEventListener('pointermove', (e) => { if (joyPtr === e.pointerId) { e.preventDefault(); updateJoy(e.clientX, e.clientY); } });
+joyBase.addEventListener('pointerup', (e) => { if (joyPtr === e.pointerId) resetJoy(); });
+joyBase.addEventListener('pointercancel', (e) => { if (joyPtr === e.pointerId) resetJoy(); });
+joyBase.addEventListener('lostpointercapture', resetJoy);
 
 let yaw = 0, pitch = 0.26, camDist = 4.3;
 const pts = new Map();
@@ -613,48 +688,51 @@ function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.08);
 
-  let f = (keys.KeyW || keys.ArrowUp || touchKeys.up ? 1 : 0) - (keys.KeyS || keys.ArrowDown || touchKeys.down ? 1 : 0);
-  let s = (keys.KeyD || keys.ArrowRight || touchKeys.right ? 1 : 0) - (keys.KeyA || keys.ArrowLeft || touchKeys.left ? 1 : 0);
+  let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joyVec.y;
+  let s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyVec.x;
   const len = Math.hypot(f, s);
   let speed = 0;
 
-  if (len > 0.05) {
-    // Moving immediately exits hug or kneeling-rose pose so players are never locked!
-    if (mine.rig && (mine.rig.hugTimer > 0 || mine.rig.hugBlend > 0 || mine.rig.roseTimer > 0 || mine.rig.roseKneelBlend > 0)) {
+  if (len > 0.08) {
+    // Moving immediately exits hug, kneeling-rose, or sofa sit so players are never locked!
+    if (mine.rig && (mine.rig.hugTimer > 0 || mine.rig.hugBlend > 0 || mine.rig.roseTimer > 0 || mine.rig.roseKneelBlend > 0 || mine.rig.sitting)) {
       mine.rig.hugTimer = 0; mine.rig.hugBlend = 0;
       mine.rig.roseTimer = 0; mine.rig.roseKneelBlend = 0; mine.rig.roseRole = 'none';
       if (mine.rig.rose) mine.rig.rose.visible = false;
+      mine.rig.sitting = false; mine.rig.sitBlend = 0;
       const p0 = Object.values(others)[0];
       if (p0 && p0.av.rig) { p0.av.rig.hugTimer = 0; p0.av.rig.hugBlend = 0; }
+      updateLoveUI();
       socket.emit('cancelPose');
     }
-    f /= len; s /= len;
+    if (len > 1) { f /= len; s /= len; }
+    const moveSpd = 4.6 * Math.min(1, len);
     const mx = -Math.sin(yaw) * f + Math.cos(yaw) * s;
     const mz = -Math.cos(yaw) * f - Math.sin(yaw) * s;
-    const [nx, nz] = clampWalk(me.x, me.z, me.x + mx * 4.6 * dt, me.z + mz * 4.6 * dt);
+    const [nx, nz] = clampWalk(me.x, me.z, me.x + mx * moveSpd * dt, me.z + mz * moveSpd * dt);
     me.x = nx; me.z = nz;
     const targetRy = Math.atan2(mx, mz);
     let diff = targetRy - me.ry;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     me.ry += diff * Math.min(1, dt * 14);
-    speed = 4.6;
-  } else if (holdingHands && !(mine.rig && mine.rig.hugTimer > 0.1) && !(mine.rig && mine.rig.roseTimer > 0.1)) {
-    // Smoothly stay close side-by-side (0.52m apart) with partner when holding hands
+    speed = moveSpd;
+  } else if (holdingHands && !(mine.rig && mine.rig.hugTimer > 0.1) && !(mine.rig && mine.rig.roseTimer > 0.1) && !(mine.rig && mine.rig.sitting)) {
+    // Smoothly stay close side-by-side (0.48m apart on true right axis) with partner when holding hands
     const partner = Object.values(others)[0];
     if (partner) {
-      const rightX = Math.cos(partner.try), rightZ = -Math.sin(partner.try);
+      const rightX = -Math.cos(partner.try), rightZ = Math.sin(partner.try);
       const sideSign = ((me.x - partner.tx) * rightX + (me.z - partner.tz) * rightZ) >= 0 ? 1 : -1;
-      const gx = partner.tx + rightX * sideSign * 0.52;
-      const gz = partner.tz + rightZ * sideSign * 0.52;
+      const gx = partner.tx + rightX * sideSign * 0.48;
+      const gz = partner.tz + rightZ * sideSign * 0.48;
       const distToGoal = Math.hypot(gx - me.x, gz - me.z);
-      if (distToGoal > 0.06 && distToGoal < 5.0) {
-        const [nx, nz] = clampWalk(me.x, me.z, me.x + (gx - me.x) * Math.min(1, dt * 7), me.z + (gz - me.z) * Math.min(1, dt * 7));
+      if (distToGoal > 0.04 && distToGoal < 5.0) {
+        const [nx, nz] = clampWalk(me.x, me.z, me.x + (gx - me.x) * Math.min(1, dt * 9), me.z + (gz - me.z) * Math.min(1, dt * 9));
         speed = Math.hypot(nx - me.x, nz - me.z) / Math.max(dt, 0.001);
         me.x = nx; me.z = nz;
       }
       if (performance.now() - partner.lastActive < 350 || distToGoal < 1.2) {
         let diff = partner.try - me.ry;
-        me.ry += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 8);
+        me.ry += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 10);
       }
     }
   }
@@ -719,11 +797,12 @@ function loop() {
         const rightX = -Math.cos(o.av.rotation.y), rightZ = Math.sin(o.av.rotation.y);
         o.av.rig.handSide = (dx * rightX + dz * rightZ) >= 0 ? 1 : -1;
         o.av.rig.handHoldBlend = Math.min(1, o.av.rig.handHoldBlend + dt * 5);
+        if (mine.rig) o.av.rig.handSwingPhase = mine.rig.handSwingPhase;
         const fx = Math.sin(o.av.rotation.y), fz = Math.cos(o.av.rotation.y);
         o.av.rig.handTargetWorld = new THREE.Vector3(
-          (me.x + o.av.position.x) / 2 + fx * 0.08,
-          0.90,
-          (me.z + o.av.position.z) / 2 + fz * 0.08
+          (me.x + o.av.position.x) / 2 + fx * 0.06,
+          0.88,
+          (me.z + o.av.position.z) / 2 + fz * 0.06
         );
       } else {
         o.av.rig.handHoldBlend = Math.max(0, o.av.rig.handHoldBlend - dt * 5);
@@ -757,6 +836,8 @@ function loop() {
     lastRoom = room;
     $('hud').textContent = rooms[room].n + '\n' + status;
   }
+  const nearSofa = Math.hypot(me.x - THEATRE_SOFA.x, me.z - THEATRE_SOFA.z) < 7.5;
+  $('btnSit').classList.toggle('near', nearSofa && !(mine && mine.rig && mine.rig.sitting));
 
   updateMuseum(dt, playerCoords, room);
 
